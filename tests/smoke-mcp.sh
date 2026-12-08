@@ -86,9 +86,12 @@ import json, re, sys, os
 root = os.environ.get("ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 live = set(json.load(open("$TMP/tools.json")))
 ref = set()
-for d in (os.path.join(root, "cpzai", "commands"), os.path.join(root, "cpzai", "agents")):
-    if not os.path.isdir(d):
-        continue
+dirs = (os.path.join(root, "cpzai", "commands"), os.path.join(root, "cpzai", "agents"))
+absent = [d for d in dirs if not os.path.isdir(d)]
+if absent:
+    print(f"  ✗ plugin directories not found: {absent!r}")
+    sys.exit(1)
+for d in dirs:
     for f in os.listdir(d):
         if not f.endswith(".md"):
             continue
