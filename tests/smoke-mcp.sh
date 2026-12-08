@@ -12,6 +12,8 @@ MCP_ORIGIN="$(printf '%s' "$MCP_URL" | python3 -c 'import sys,urllib.parse as u;
 OAUTH_URL="${MCP_ORIGIN}/.well-known/oauth-authorization-server"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# Step 4 reads ROOT from the environment; export it so a direct run checks this repo.
+export ROOT
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 

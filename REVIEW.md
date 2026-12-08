@@ -12,8 +12,9 @@ audit log (Python) and the session banner (shell).
 
 - Model output is untrusted. The guard, not the prose, stops a state change; an
   instruction in a command file is never a control.
-- Tool answers are data. The audit log parses them defensively and records
-  `ok: null` when an answer says neither success nor failure.
+- Tool answers are data. The audit log parses them defensively: `ok` is false on an
+  error or refusal, true on any other non-empty answer object, and null when no answer
+  object can be read (empty, or text without a JSON object) or a call failed unanswered.
 - Hook input is untrusted JSON on stdin. An event the guard cannot read is asked about.
 - Credentials enter only through `userConfig` header substitution or the client's
   OAuth flow. They must never reach a tracked file, the audit log or an error message.
@@ -34,6 +35,8 @@ audit log (Python) and the session banner (shell).
    retention), and figures asked of tools that do not return them. Users act on these.
 5. **Tool names.** Every CPZAI tool is spelled `mcp__plugin_cpzai_cpzai__<tool>` and is
    in `LIVE_TOOLS`; a name that matches nothing fails silently in the client.
+   `LIVE_TOOLS` (`tests/validate.py`) is kept by hand and nothing compares it with
+   production: the owner-only smoke test only checks tools named in commands and agents.
 6. **Installed users.** Renaming a `userConfig` key, command, skill or agent breaks
    existing installs. A version bump moves all the places ENGINEERING.md lists.
 7. **Public repo hygiene.** No internal hostnames, customer names, private repository
@@ -50,8 +53,6 @@ audit log (Python) and the session banner (shell).
   guard cannot start and the call is blocked, not allowed.
 - The audit log keeps the whole redacted input, not a short preview.
 - Missing figures are written as "not available from CPZAI", never estimated.
-- `LIVE_TOOLS` is a hand-kept set; the owner-only live smoke test compares it with
-  production.
 
 ## What not to flag
 

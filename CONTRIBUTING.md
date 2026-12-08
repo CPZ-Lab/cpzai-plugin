@@ -89,7 +89,7 @@ Always set `disallowedTools` to gate destructive actions an agent should never t
 
 1. Edit `cpzai/hooks/hooks.json`.
 2. Hook scripts live in `cpzai/scripts/` and must be executable (`chmod +x`).
-3. Reference scripts via `${CLAUDE_PLUGIN_ROOT}/scripts/<name>.sh`.
+3. Reference a script as `hooks/hooks.json` does: the plugin root variable, then `/scripts/<name>` with its extension (`.py` or `.sh`).
 4. A hook that gates a tool call answers `permissionDecision: "ask"` (inside `hookSpecificOutput`) and fails closed: see `scripts/pre_trade_guard.py` for the canonical pattern and `tests/test_hooks.py` for its tests. Matchers name both tool spellings.
 
 ## Versioning
@@ -99,7 +99,7 @@ We follow [SemVer](https://semver.org/):
 - **MINOR** — new commands, skills, agents, hooks; new userConfig keys with safe defaults.
 - **PATCH** — fixes, doc updates, internal refactors.
 
-Bump `cpzai/.claude-plugin/plugin.json` `version` and add a `CHANGELOG.md` entry in the same commit. Tag the release (owner only): `git tag v<version> && git push --tags`.
+Move the version in every place listed under "Version moves together" in [ENGINEERING.md](ENGINEERING.md), including the `CHANGELOG.md` entry, in the same commit. Tag the release (owner only): `git tag v<version> && git push --tags`.
 
 ## Pull Request Checklist
 

@@ -5,8 +5,8 @@ reviewer checks; CONTRIBUTING.md walks through adding a command, skill, agent or
 
 ## What this repo is
 
-The public (Apache-2.0) marketplace and source of the `cpzai` plugin for Claude Code
-and Cowork: 17 commands, 10 skills, 3 agents, an MCP server entry and safety hooks.
+The public (Apache-2.0) marketplace and source of the `cpzai` plugin (README.md names
+the clients): 17 commands, 10 skills, 3 agents, an MCP server entry and safety hooks.
 It is Markdown, JSON manifests, two Python hook scripts and one shell hook. There is
 no build step and no dependency beyond `bash` and `python3` on the user's machine.
 
@@ -49,7 +49,6 @@ make check   # = bash tests/run-all.sh --offline; about 3 seconds, no network
 | Hook and content tests | `make test` |
 | One test | `python3 tests/test_hooks.py PreTradeGuard.test_a_confirmed_call_is_not_blocked_again` |
 | Lint, format, typecheck | none configured; `tests/validate.py` is the structure lint |
-| Host validator (optional, local, needs the client CLI; not in `make check`) | `claude plugin validate .` and `claude plugin validate cpzai` |
 
 ## Invariants
 
@@ -75,18 +74,18 @@ make check   # = bash tests/run-all.sh --offline; about 3 seconds, no network
   runs). Agents list their tools explicitly and all three disallow `place_order` and
   `execute_strategy`; only `quant-researcher` may create or update strategies.
 - **Audit log** (`scripts/audit_log.py`): one JSON line per state-changing call,
-  failures and refusals included; `ok` is never assumed (null when unknown); a failed
-  trading call says to reconcile with `list_orders` before resubmitting;
-  credential-like fields are redacted while `*_id` fields are kept; `create_connection`
-  configuration is logged as key names only; the input is never cut short; the file
-  is appended to and kept at mode 0600.
+  failures and refusals included; `ok` is false on an error or refusal and null when no
+  answer is readable or a call failed unanswered; a failed trading call says to
+  reconcile with `list_orders` before resubmitting; credential-like fields are redacted
+  while `*_id` fields are kept; `create_connection` configuration is logged as key names
+  only; the input is never cut short; the file is appended to and kept at mode 0600.
 - **Tool names are real.** Every CPZAI tool in `allowed-tools`, `tools` and
   `disallowedTools` is spelled `mcp__plugin_cpzai_cpzai__<tool>` and is in `LIVE_TOOLS`
-  in `tests/validate.py`. Update that set when the server's `tools/list` changes.
-- **No invented figures.** Commands, skills and agents ask only for figures a tool
-  returns; anything else is written as "not available from CPZAI", never filled from
-  memory. Position and order lists are paged until a short page.
-  `cpzai/CONNECTORS.md` lists what each tool returns.
+  (`tests/validate.py`): kept by hand from `tools/list`, never compared with production.
+- **No invented figures.** Ask only for figures a tool returns (`cpzai/CONNECTORS.md`
+  lists them); write anything else as "not available from CPZAI", never from memory.
+  Every command carries that rule (`tests/test_content.py` checks it); skills and agents
+  follow it unchecked. Position and order lists are paged until a short page.
 - **Secrets and public content.** Credentials only via `userConfig` with
   `sensitive: true` and `${user_config.*}` header substitution in `.mcp.json`; never in
   files, tests or fixtures. This repo is public: no internal hostnames, customer
@@ -125,6 +124,6 @@ prek install --allow-missing-config -t pre-commit -t pre-push
 ```
 
 Pre-commit (`.pre-commit-config.yaml`): merge-conflict markers, added files over 2 MB,
-private keys, and `gitleaks` on staged changes. Pre-push: `make check`. Commit
-messages follow Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`,
-`chore:`) and carry no AI attribution or co-author trailers.
+private keys, and `gitleaks` on staged changes. Pre-push: the added-file size check and
+`make check`. Commit messages follow Conventional Commits (`feat:`, `fix:`, `docs:`,
+`refactor:`, `test:`, `chore:`) and carry no AI attribution or co-author trailers.
