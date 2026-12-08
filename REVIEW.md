@@ -12,9 +12,9 @@ audit log (Python) and the session banner (shell).
 
 - Model output is untrusted. The guard, not the prose, stops a state change; an
   instruction in a command file is never a control.
-- Tool answers are data. The audit log parses them defensively: `ok` is false on an
-  error or refusal, true on any other non-empty answer object, and null when no answer
-  object can be read (empty, or text without a JSON object) or a call failed unanswered.
+- Tool answers are data. `ok` in the audit log is false on an error or refusal, true on
+  `isError: false` or any other non-empty answer object, and null for an empty answer,
+  bare text or blocks with no JSON object, or a call that failed unanswered.
 - Hook input is untrusted JSON on stdin. An event the guard cannot read is asked about.
 - Credentials enter only through `userConfig` header substitution or the client's
   OAuth flow. They must never reach a tracked file, the audit log or an error message.
