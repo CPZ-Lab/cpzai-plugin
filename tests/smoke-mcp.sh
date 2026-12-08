@@ -86,18 +86,18 @@ import json, re, sys, os
 root = os.environ.get("ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 live = set(json.load(open("$TMP/tools.json")))
 ref = set()
-dirs = (os.path.join(root, "cpzai", "commands"), os.path.join(root, "cpzai", "agents"))
-absent = [d for d in dirs if not os.path.isdir(d)]
-if absent:
-    print(f"  ✗ plugin commands or agents not found under {root!r}: nothing to cross-check")
-    sys.exit(1)
-for d in dirs:
+for d in (os.path.join(root, "cpzai", "commands"), os.path.join(root, "cpzai", "agents")):
+    if not os.path.isdir(d):
+        continue
     for f in os.listdir(d):
         if not f.endswith(".md"):
             continue
         text = open(os.path.join(d, f)).read()
         for m in re.finditer(r"mcp__(?:plugin_cpzai_)?cpzai__([a-z0-9_]+)", text):
             ref.add(m.group(1))
+if not ref:
+    print(f"  ✗ no tool references found in cpzai/commands or cpzai/agents under {root!r}")
+    sys.exit(1)
 missing = ref - live
 extra = live - ref
 print(f"  referenced tools: {len(ref)}")
