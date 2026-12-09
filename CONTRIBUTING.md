@@ -2,10 +2,12 @@
 
 Thank you for considering a contribution. The CPZAI plugin is the surface that turns Claude into a systematic trading specialist — quality and safety here directly affect whether real capital moves correctly.
 
+Engineering rules, the check command and owner-only commands are in [ENGINEERING.md](ENGINEERING.md); what reviewers weigh is in [REVIEW.md](REVIEW.md).
+
 ## Ground Rules
 
 1. **Safety first.** Anything that touches `place_order`, `execute_strategy`, or `delete_webhook` must preserve the human-in-the-loop guarantee. Do not bypass `hooks/hooks.json` or remove the `require_trade_confirmation` userConfig.
-2. **Spec compliance.** All names are kebab-case. All manifests validate. Every `mcp__cpzai__*` reference points to a real tool on the production server.
+2. **Spec compliance.** All names are kebab-case. All manifests validate. Every CPZAI tool reference is spelled `mcp__plugin_cpzai_cpzai__<tool>` and names a tool in `LIVE_TOOLS` in `tests/validate.py`.
 3. **No secrets in code.** API keys live in `userConfig` (sensitive flag) and flow through MCP headers via `${user_config.*}` substitution. Never hardcode credentials, even in tests.
 
 ## Repository Layout
@@ -25,12 +27,16 @@ Thank you for considering a contribution. The CPZAI plugin is the surface that t
 │   ├── agents/                   # 3 specialized subagents
 │   ├── commands/                 # 17 slash commands
 │   ├── hooks/                    # Lifecycle hooks (Session/PreTool/PostTool)
-│   ├── scripts/                  # Bash helpers invoked by hooks
+│   ├── scripts/                  # Hook scripts: Python guard and audit log, shell banner
 │   └── skills/                   # 10 skills (auto-activate by context)
-├── tests/                        # validate.py + smoke-mcp.sh + run-all.sh
+├── tests/                        # Validator, hook and content tests, live smoke test
+├── .pre-commit-config.yaml       # Local git hooks (prek)
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
-└── README.md
+├── ENGINEERING.md                # Engineering rules and the check command
+├── Makefile                      # make check: every offline gate
+├── README.md
+└── REVIEW.md                     # Review guide
 ```
 
 ## Development Loop
@@ -39,14 +45,11 @@ Thank you for considering a contribution. The CPZAI plugin is the surface that t
 # 1. Make a change.
 $EDITOR cpzai/commands/some-command.md
 
-# 2. Validate locally (offline — no network).
-bash tests/run-all.sh --offline
-
-# 3. Run the live smoke test (requires internet).
-bash tests/run-all.sh
+# 2. Run every offline gate (the same as bash tests/run-all.sh --offline).
+make check
 ```
 
-Both pass before you commit. CI runs the same scripts.
+`make check` passes before you push. The live smoke test (`bash tests/run-all.sh` without `--offline`) calls the production MCP server and is owner only. GitHub Actions is billing-locked for this org, so CI does not run: the local checks are the gate.
 
 ## Adding a Command
 
@@ -57,7 +60,7 @@ Both pass before you commit. CI runs the same scripts.
    description: One-line purpose
    argument-hint: "<args>"           # optional
    allowed-tools:                    # required if you call MCP tools
-     - mcp__cpzai__<tool>
+     - mcp__plugin_cpzai_cpzai__<tool>
    ---
    ```
 3. Body: explain workflow steps, reference relevant skills, give next-step suggestions. Use `~~cpzai` as the placeholder for the MCP server in prose.
@@ -80,14 +83,14 @@ Pick a model deliberately:
 - `sonnet` + `effort: medium` for procedural / review tasks
 - `haiku` for fast triage
 
-Always set `disallowedTools` to gate destructive actions an agent should never take (e.g. `mcp__cpzai__place_order` for read-only research agents).
+Always set `disallowedTools` to gate destructive actions an agent should never take (e.g. `mcp__plugin_cpzai_cpzai__place_order` for read-only research agents).
 
 ## Adding a Hook
 
 1. Edit `cpzai/hooks/hooks.json`.
 2. Hook scripts live in `cpzai/scripts/` and must be executable (`chmod +x`).
-3. Reference scripts via `${CLAUDE_PLUGIN_ROOT}/scripts/<name>.sh`.
-4. Hooks that block tool calls must emit JSON `{"decision":"block","reason":"..."}` — see `pre-trade-guard.sh` for the canonical pattern.
+3. Reference a script as `hooks/hooks.json` does: the plugin root variable, then `/scripts/<name>` with its extension (`.py` or `.sh`).
+4. A hook that gates a tool call answers `permissionDecision: "ask"` (inside `hookSpecificOutput`) and fails closed: see `scripts/pre_trade_guard.py` for the canonical pattern and `tests/test_hooks.py` for its tests. Matchers name both tool spellings.
 
 ## Versioning
 
@@ -96,12 +99,12 @@ We follow [SemVer](https://semver.org/):
 - **MINOR** — new commands, skills, agents, hooks; new userConfig keys with safe defaults.
 - **PATCH** — fixes, doc updates, internal refactors.
 
-Bump `cpzai/.claude-plugin/plugin.json` `version` and add a `CHANGELOG.md` entry in the same commit. Tag the release: `git tag v<version> && git push --tags`.
+Move the version in every place listed under "Version moves together" in [ENGINEERING.md](ENGINEERING.md), including the `CHANGELOG.md` entry, in the same commit. Tag the release (owner only): `git tag v<version> && git push --tags`.
 
 ## Pull Request Checklist
 
-- [ ] `bash tests/run-all.sh --offline` passes.
-- [ ] `bash tests/run-all.sh` (live smoke) passes.
+- [ ] `make check` passes.
+- [ ] Live smoke test (`bash tests/run-all.sh`): owner only, before a release.
 - [ ] CHANGELOG updated under the appropriate `## [Unreleased]` or version header.
 - [ ] README updated if you added or changed a command, skill, or agent.
 - [ ] CONNECTORS.md updated if you wired a new MCP tool.

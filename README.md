@@ -230,7 +230,7 @@ Provide the key/secret via `/plugin` UI on first use; they're stored in your sys
 | Slash commands not appearing | Plugin disabled | `claude plugin enable cpzai@cpzai-plugin` |
 | `place_order` blocked with "CPZAI safety guard" message | Pre-trade hook (working as intended) | Have the agent summarize the order and confirm; or set `require_trade_confirmation=false` |
 | `tools/list` empty | MCP server unreachable | `bash tests/smoke-mcp.sh` to confirm endpoint health |
-| Audit log missing | Hook script not executable | `chmod +x cpzai/scripts/*.sh` |
+| Audit log missing | Hook script not executable | `chmod +x cpzai/scripts/*` |
 
 For platform issues, file an issue at [github.com/CPZ-Lab/cpzai-plugin/issues](https://github.com/CPZ-Lab/cpzai-plugin/issues).
 
@@ -242,14 +242,11 @@ For platform issues, file an issue at [github.com/CPZ-Lab/cpzai-plugin/issues](h
 git clone git@github.com:CPZ-Lab/cpzai-plugin.git
 cd cpzai-plugin
 
-# Structure validation (offline, no network)
-python3 tests/validate.py
-
-# Full test suite (validation + live MCP smoke test)
-bash tests/run-all.sh
+# Every offline check: structure validation, hook and content tests
+make check
 ```
 
-CI runs both on every PR. See [CONTRIBUTING.md](CONTRIBUTING.md) for the full development guide.
+The live MCP smoke test (`bash tests/run-all.sh`) calls the production server and is run by the maintainers. See [ENGINEERING.md](ENGINEERING.md) for the checks and [CONTRIBUTING.md](CONTRIBUTING.md) for the full development guide.
 
 ## License
 

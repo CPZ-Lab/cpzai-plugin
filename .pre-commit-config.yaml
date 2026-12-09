@@ -1,0 +1,44 @@
+# Local git hooks, run by prek (pre-commit compatible). Offline only: every
+# hook is built into prek or calls a tool already installed (gitleaks, make,
+# python3). No hook downloads a toolchain.
+#
+# Install once per clone:
+#   prek install --allow-missing-config -t pre-commit -t pre-push
+#
+# Commit messages are checked by a separate local commit-msg hook, not here.
+# GitHub Actions is billing-locked for this org, so these hooks and
+# `make check` are the only gate before code reaches main.
+default_stages: [pre-commit]
+
+repos:
+  - repo: builtin
+    hooks:
+      # Check on every commit, not only while git is merging. No tracked
+      # file has a line that looks like a marker.
+      - id: check-merge-conflict
+        args: ["--assume-in-merge"]
+      # Only files being added are checked. The largest tracked file is
+      # under 20 KB.
+      - id: check-added-large-files
+        args: ["--maxkb=2048"]
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      # Public repository: scan every staged change for secrets.
+      - id: gitleaks
+        name: gitleaks (staged changes)
+        entry: gitleaks git --staged --redact --no-banner
+        language: system
+        pass_filenames: false
+        always_run: true
+
+      # The full offline gate (structure, hook and content tests). About 3
+      # seconds. Never the live smoke test, which calls production.
+      - id: make-check
+        name: make check
+        entry: make check
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]

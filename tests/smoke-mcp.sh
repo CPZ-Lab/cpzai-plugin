@@ -11,7 +11,10 @@ MCP_URL="${CPZAI_MCP_URL:-https://mcp.cpz-lab.com/mcp}"
 MCP_ORIGIN="$(printf '%s' "$MCP_URL" | python3 -c 'import sys,urllib.parse as u; p=u.urlparse(sys.stdin.read().strip()); print(f"{p.scheme}://{p.netloc}")')"
 OAUTH_URL="${MCP_ORIGIN}/.well-known/oauth-authorization-server"
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# CDPATH is cleared so cd prints nothing and ROOT holds the path alone.
+ROOT="$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)"
+# Step 4 reads ROOT from the environment; export it so a direct run checks this repo.
+export ROOT
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -83,15 +86,21 @@ import json, re, sys, os
 root = os.environ.get("ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 live = set(json.load(open("$TMP/tools.json")))
 ref = set()
-for d in (os.path.join(root, "cpzai", "commands"), os.path.join(root, "cpzai", "agents")):
-    if not os.path.isdir(d):
-        continue
+dirs = (os.path.join(root, "cpzai", "commands"), os.path.join(root, "cpzai", "agents"))
+absent = [d for d in dirs if not os.path.isdir(d)]
+if absent:
+    print(f"  ✗ plugin directories not found: {absent!r}")
+    sys.exit(1)
+for d in dirs:
     for f in os.listdir(d):
         if not f.endswith(".md"):
             continue
         text = open(os.path.join(d, f)).read()
         for m in re.finditer(r"mcp__(?:plugin_cpzai_)?cpzai__([a-z0-9_]+)", text):
             ref.add(m.group(1))
+if not ref:
+    print(f"  ✗ no tool references found in cpzai/commands or cpzai/agents under {root!r}")
+    sys.exit(1)
 missing = ref - live
 extra = live - ref
 print(f"  referenced tools: {len(ref)}")
