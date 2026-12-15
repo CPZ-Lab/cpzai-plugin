@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh\""
           }
         ]
       }
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/pre_trade_guard.py",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/pre_trade_guard.py\"",
             "onFailure": "block"
           }
         ]
@@ -28,7 +28,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/audit_log.py"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/audit_log.py\""
           }
         ]
       }
@@ -39,7 +39,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/audit_log.py"
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/audit_log.py\""
           }
         ]
       }

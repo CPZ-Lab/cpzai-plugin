@@ -30,8 +30,8 @@ Build quantitative strategies, backtest them against historical data, monitor ri
 ## What's New in 2.0
 
 - **Specialized subagents** — `quant-researcher`, `risk-auditor`, and `execution-reviewer` invoke automatically for the right task with the right model and tool scope.
-- **Pre-trade safety hooks** — every `place_order` and `execute_strategy` call is intercepted for explicit confirmation; `delete_webhook` is default-deny.
-- **Audit trail** — every state-mutating call writes a single-line JSON record to a persistent log.
+- **Pre-trade safety hooks** ask for your approval before orders, strategy runs and webhook deletions by default.
+- **Audit trail** records guarded requests and their outcomes in a persistent log.
 - **Configure via UI, not JSON** — API key, secret, default environment, and confirmation policy are prompted via the Claude `/plugin` interface and stored in your system keychain.
 - **Least-privilege tool scoping** — every command lists exactly the tools it needs.
 - **New compliance skill** — covers SEC Rule 17a-4, MiFID II, FINRA, model governance, and audit trails.
@@ -143,13 +143,13 @@ Destructive tools (`place_order`, `execute_strategy`, `delete_webhook`) are inte
 
 ## Safety Architecture
 
-Three layers of defense protect every state-mutating operation:
+The plugin uses three safeguards for orders and other guarded changes.
 
 1. **Command-level scoping** — each command's `allowed-tools` lists only the tools it can call.
-2. **Pre-trade hook** — `place_order` and `execute_strategy` are blocked at `PreToolUse` until the agent re-summarizes and confirms; `delete_webhook` is default-deny.
-3. **Audit log** — every successful state-mutating call appends a JSON line to `${CLAUDE_PLUGIN_DATA}/audit.log` with timestamp, tool, and a 240-char input preview. The log persists across plugin updates.
+2. **Pre-trade hook** asks you to review the exact call in the permission prompt. Read the account, environment and order details. A sell to open writes a short option. Approve once only if the details match your intent.
+3. **Audit log** records the full redacted input in the plugin data folder before approval, then appends the outcome if the tool answers. Match events by `tool_use_id` where present. A request alone proves neither approval nor execution.
 
-To opt out of the trade-confirmation hook (not recommended): set `userConfig.require_trade_confirmation = false` via `/plugin` configuration.
+If the result is unknown, check `list_orders` and confirm the broker status before considering another submission. Keep confirmation enabled.
 
 ---
 
@@ -226,11 +226,11 @@ Provide the key/secret via `/plugin` UI on first use; they're stored in your sys
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
 | `401 Unauthorized` from any tool call | Missing or invalid API credentials | `claude /plugin` → `cpzai` → **Configure** → re-enter key + secret |
-| Plugin not loading | Manifest schema error | `python3 tests/validate.py` to see exactly which file fails |
+| Plugin not loading | Manifest schema error | From the source checkout run `python3 -X utf8 tests/validate.py`. Use `py -3 -X utf8 tests/validate.py` on Windows. The full offline suite needs Bash and Python 3 on macOS, Linux or WSL. |
 | Slash commands not appearing | Plugin disabled | `claude plugin enable cpzai@cpzai-plugin` |
-| `place_order` blocked with "CPZAI safety guard" message | Pre-trade hook (working as intended) | Have the agent summarize the order and confirm; or set `require_trade_confirmation=false` |
+| Guard blocks the call or the banner says `guard=OFF` | Hook startup or runtime failure | Keep confirmation enabled. Verify `python3 --version` works in the client shell, check the hook error and script permissions, then restart the client. A normal permission prompt asks you to review the call once. |
 | `tools/list` empty | MCP server unreachable | `bash tests/smoke-mcp.sh` to confirm endpoint health |
-| Audit log missing | Hook script not executable | `chmod +x cpzai/scripts/*` |
+| Audit log missing | Hook failed or plugin data folder is inaccessible | Check the hook error, script permissions and write access to the plugin data folder. Reconcile any uncertain order with the broker. |
 
 For platform issues, file an issue at [github.com/CPZ-Lab/cpzai-plugin/issues](https://github.com/CPZ-Lab/cpzai-plugin/issues).
 

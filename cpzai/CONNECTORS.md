@@ -121,17 +121,19 @@ allowed-tools:
 
 The default environment is a reminder, not an account check: the order input carries the account id, not its environment, so the hook cannot see whether the account is paper or live. `/cpzai:trade` and the execution-reviewer agent check the account's `environment` with `list_accounts` before an order.
 
-To opt out (not recommended): set `userConfig.require_trade_confirmation = false` via the `/plugin` UI.
+Keep confirmation enabled. A blocked hook needs a working Python interpreter and executable scripts. Review the error and fix the installation before trying again.
 
 ### 3. Audit log
 
-`cpzai/scripts/audit_log.py` runs after every state-changing CPZAI tool call, on `PostToolUse` and on `PostToolUseFailure` (a call that failed outright), and appends one JSON line to `${CLAUDE_PLUGIN_DATA}/audit.log` (typically `~/.claude/plugins/data/cpzai-cpzai-plugin/audit.log`). Record shape:
+The guard appends a `PreToolUse` request to `audit.log` in the plugin data directory before permission. The prompt flags sell-to-open orders as opening a short option. The request proves neither approval nor submission. A cancellation can leave only this record.
+
+`cpzai/scripts/audit_log.py` appends a completion on `PostToolUse` or `PostToolUseFailure`. Match events by `tool_use_id` when supplied. Here is an example completion.
 
 ```json
 {"ts":"2026-11-25T13:00:13Z","event":"PostToolUse","tool":"mcp__plugin_cpzai_cpzai__place_order","ok":true,"input":{"account_id":"PA3...","broker_credential_id":"...","symbol":"AAPL","side":"buy","order_type":"limit","quantity":10,"price":200.5},"order_id":"alp-123","status":"accepted"}
 ```
 
-`ok` is false when the call failed or the tool answered an error or a refusal (with `error` holding the reason), true when it answered without one, and null when the answer says neither; it is never assumed true. `order_id` and `status` come from the tool's answer. The input is recorded whole, with any field named like a key, secret, token or password replaced by `[redacted]`. The log persists across plugin updates.
+A definitive refusal sets `ok` to false. An affirmative reply sets it to true. A request alone, lost reply or uncertain write leaves it null. Check `list_orders` and reconcile with the broker before considering another submission. The reply supplies `order_id` and `status` when available. The log retains the full redacted input, including overlay target account identifiers. Connection configuration is recorded as field names only. The log persists across plugin updates.
 
 ## Privacy Policy
 

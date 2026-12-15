@@ -26,6 +26,10 @@ import os
 import re
 import sys
 
+# Do not write a bytecode cache into the installed plugin.
+sys.dont_write_bytecode = True
+from audit_log import write_record
+
 TOOL_NAME = re.compile(r"^mcp__(?:plugin_cpzai_)?cpzai__([a-z0-9_]+)$")
 
 # Tools that move money or run code that can.
@@ -68,11 +72,19 @@ def field(inp: dict, key: str) -> str:
 
 def describe(tool: str, inp: dict, default_env: str) -> str:
     if tool == "place_order":
-        price = ""
+        kind = field(inp, "order_type")
+        price = kind
         if inp.get("price") is not None:
-            price += f" limit {inp['price']}"
+            price += (" " if kind == "limit" else " limit ") + str(inp["price"])
         if inp.get("stop_price") is not None:
-            price += f" stop {inp['stop_price']}"
+            price += (" " if kind == "stop" else " stop ") + str(inp["stop_price"])
+        effect = inp.get("position_effect")
+        side = field(inp, "side").lower()
+        effect_note = ""
+        if side == "sell" and effect == "open":
+            effect_note = "Sell to open. This writes an option and opens a short option position. "
+        elif effect is not None:
+            effect_note = f"{side.capitalize()} to {effect}. "
         env_note = (
             "Your default trading environment is paper: approve only if this account is a paper account. "
             "A live account trades real money."
@@ -81,7 +93,7 @@ def describe(tool: str, inp: dict, default_env: str) -> str:
         )
         return (
             f"CPZAI order: {field(inp, 'side').upper()} {field(inp, 'quantity')} {field(inp, 'symbol')} "
-            f"{field(inp, 'order_type')}{price}, account {field(inp, 'account_id')} "
+            f"{price}. {effect_note}Account {field(inp, 'account_id')} "
             f"(credential {field(inp, 'broker_credential_id')}). {env_note} Approve to place it once."
         )
     if tool == "execute_strategy":
@@ -121,7 +133,12 @@ def decide(raw: str) -> str | None:
     m = TOOL_NAME.match(name)
     if not m or m.group(1) not in GUARDED:
         return f"CPZAI safety guard does not recognise the tool {name[:80]}. Review it before approving."
-    # The user's own opt-out (userConfig.require_trade_confirmation = false).
+    # Interrupted calls may never produce a completion hook. Record only
+    # intent here, before permission is granted or any tool has run.
+    try:
+        write_record(json.dumps({**event, "hook_event_name": "PreToolUse"}))
+    except OSError as exc:
+        return f"CPZAI could not write the audit log ({type(exc).__name__}). Decline and check folder permissions."
     if not confirmation_required():
         return None
     inp = event.get("tool_input") if "tool_input" in event else event.get("toolInput")
