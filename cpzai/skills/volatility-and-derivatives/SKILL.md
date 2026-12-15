@@ -11,11 +11,11 @@ Frameworks for understanding, modeling, and trading volatility — from basic Gr
 
 ### Realized Volatility
 
-Historical volatility computed from observed price changes.
+For daily returns, use D = 252 for US equity sessions and D = 365 for crypto calendar days. Match the annualization factor to the actual sampling calendar and state it. For a variance swap, use the contract’s convention.
 
 **Close-to-close (standard):**
 ```
-σ_realized = std(ln(P_t / P_{t-1})) × √252
+σ_realized = std(ln(P_t / P_{t-1})) × √D
 ```
 
 **Yang-Zhang estimator (more efficient):**
@@ -165,7 +165,7 @@ Where:
 
 **Realized variance:**
 ```
-RV = (252/N) × Σ r²_i
+RV = (D/N) × Σ r²_i
 ```
 Annualized sum of squared log returns. The payoff of a variance swap.
 
@@ -241,6 +241,10 @@ Trade volatility across:
 - **Cross-asset:** sell rich vol in one asset, buy cheap vol in a correlated asset
 
 ## CPZAI Tool Chaining for Volatility Analysis
+
+Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+
+Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
 
 1. **`get_market_data`**: current price of the underlying; **`get_bars`**: its history, for realized volatility. No CPZAI tool returns option chains, implied volatility or Greeks: mark them "not available from CPZAI" unless the user supplies them
 2. **`compute_risk`** — get portfolio-level vol, VaR, and beta

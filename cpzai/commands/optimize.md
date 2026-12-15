@@ -44,18 +44,19 @@ Run portfolio optimization on your current holdings or a proposed portfolio — 
 ### 1. Gather Portfolio Data
 
 If ~~cpzai is connected:
-- Call `list_positions` to get current holdings and weights
+- Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
 - Call `get_market_data` for current prices
 - Call `get_bars` for daily bars of every holding (and any candidate), one to three years: expected returns and the covariance matrix are estimated from these
-- Call `compute_risk` for the current risk profile (it returns summary figures, not covariance inputs)
-- Call `cash_summary` for total equity and cash
+- Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
+- Match `cash_summary` by broker, environment and `account_id`. Show `as_of`, `stale` and `coverage` for each account. Explain missing cash, buying power or equity with the returned `error`, `error_code` or coverage reason. If none is provided, say "not available from CPZAI". Keep position errors separate. Never treat missing values as zero.
+- Use each position’s own `currency`. If absent, say "position currency not available from CPZAI". A balance currency applies only to that balance. Keep paper, live and different currencies separate. Exclude unknown currencies from totals and flag the gap. Do not size against stale or missing balances.
 
 If no connection:
 > Connect your CPZAI account to optimize your live portfolio. Alternatively, provide a list of holdings (symbol, weight or dollar amount).
 
 ### 2. Current Portfolio Assessment
 
-Show what the user currently has:
+Show verified holdings and all missing data. If a position read failed or risk, currency or balance coverage is incomplete, stop before optimization and do not generate trades.
 
 ```
 CURRENT PORTFOLIO

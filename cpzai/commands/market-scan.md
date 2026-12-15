@@ -43,6 +43,7 @@ Map the user's input to a concrete list of symbols:
 ### 2. Fetch Real-Time Data
 
 If ~~cpzai is connected:
+- Only read holdings if the user requests a portfolio comparison. Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
 - Call `get_market_data` for all symbols in the universe
 - Collect: price, change, volume, bid/ask spread
 - Call `get_bars` (daily, at least 200 sessions) for relative volume, the 50 and 200-day averages, RSI and realized volatility

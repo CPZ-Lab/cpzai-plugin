@@ -39,8 +39,9 @@ Pull live positions, compute risk metrics, and produce an actionable risk report
 ### 1. Gather Current State
 
 If ~~cpzai is connected:
-- Call `list_positions` and keep paging (`offset` += rows returned) until a page comes back shorter than the limit; `count` is the page size, not the total. Read `account_errors`: an account named there was not read, so totals leave it out and say so
-- Call `cash_summary` for equity and buying power per account (last sync; note `stale`)
+- Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+- Use `list_accounts` to verify the broker and environment for every account.
+- Match `cash_summary` by broker, environment and `account_id`. Show `as_of`, `stale` and `coverage` for each account. Explain missing cash, buying power or equity with the returned `error`, `error_code` or coverage reason. If none is provided, say "not available from CPZAI". Keep position errors separate. Never treat missing values as zero.
 - Call `get_market_data` for current prices on all held symbols
 - Call `compute_risk` to get a fresh risk snapshot. Its figures are today's holdings replayed over `return_window`: quote `method_note` with them
 - Call `get_bars` for a year of daily bars of each holding and SPY, for the position-level figures below
@@ -48,20 +49,25 @@ If ~~cpzai is connected:
 If no connection:
 > Connect your CPZAI account to pull live portfolio data. To analyze manually, provide your current positions (symbol, quantity, entry price).
 
+Use each position’s own `currency`. If absent, say "position currency not available from CPZAI". A balance currency applies only to that balance. Keep paper, live and different currencies separate. Exclude unknown currencies from totals and flag the gap.
+
+Read `compute_risk` `account_coverage.source` and list `excluded_accounts` with their reasons. Check coverage against the paged holdings for the same accounts and environments, including live TradeStation positions. Compare counts and exposure only on a matching currency and valuation basis. Matching totals alone cannot prove coverage. For omitted or unverified accounts, identify the gaps, label risk partial and withhold portfolio-wide metrics, sizing and trade suggestions. A missing stored position does not mean zero exposure.
+
 ### 2. Risk Metrics Summary
 
-Present the core metrics in a dashboard format:
+Show the verified scope, currency and coverage first. Replace currency symbols with the actual reported currency. Suppress unsupported figures.
 
 ```
 RISK DASHBOARD — [Date]
 ═══════════════════════
 
-Portfolio Value:     $XX,XXX
-Daily P&L:          $X,XXX (X.X%)
+Accounts:           [included and excluded with reasons]
+Portfolio Value:    [amount and currency if complete]
+Daily P&L:          [verified amount and currency]
 
-Value at Risk (95%): $X,XXX (X.X% of portfolio)
-Conditional VaR:     $X,XXX
-Max Drawdown:        X.X% (from $XX,XXX peak)
+Value at Risk (95%): [amount and percentage within verified scope]
+Conditional VaR:     [verified amount and currency]
+Max Drawdown:        [verified percentage and period]
 Current Drawdown:    X.X%
 
 Sharpe Ratio:        X.XX
@@ -78,7 +84,9 @@ Break down risk by position:
 |--------|--------|-----|------|------------|---------------------|
 | ... | ... | ... | ... | ... | ... |
 
-Weight and P&L come from `list_positions`. Beta (against SPY), annualized volatility and contribution to VaR are computed from the `get_bars` daily returns and the weights; say they were computed here. `compute_risk` returns no per-holding beta or volatility.
+Use reported P&L and compute weights from comparable market values only after confirming complete coverage. Beta (against SPY), annualized volatility and contribution to VaR are computed from the `get_bars` daily returns and the weights; say they were computed here. `compute_risk` returns no per-holding beta or volatility.
+
+Annualize daily volatility using 252 equity sessions or 365 calendar days for daily crypto returns. State the sampling convention.
 
 Flag positions that:
 - Exceed 20% portfolio weight (concentration risk)
@@ -113,7 +121,7 @@ Common flags:
 
 ### 6. Recommendations
 
-Provide 2-4 specific, actionable recommendations:
+If coverage is incomplete, report how to resolve the gaps and stop. Otherwise provide 2-4 specific recommendations.
 - Position reductions to fix concentration
 - Hedge suggestions (sector ETFs, put spreads)
 - Stop-loss adjustments

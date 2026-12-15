@@ -59,9 +59,9 @@ The CPZAI MCP server's main tools are below; `tools/list` has the full current c
 | Backtesting | `get_backtest_results` | `readOnlyHint` | List saved backtest runs, optionally filtered by strategy. Does not start a run |
 | Backtesting | `get_backtest_result` | `readOnlyHint` | One saved run: configuration, result, code. Does not start a run |
 | Trading | `list_orders` | `readOnlyHint` | Filter by status, symbol, side, strategy |
-| Trading | `list_positions` | `readOnlyHint` | Filter by account or symbol |
+| Trading | `list_positions` | `readOnlyHint` | Filter by account or symbol and page through all results |
 | Trading | `list_accounts` | `readOnlyHint` | Connected accounts: broker, environment (paper/live), tradable. No balances |
-| Trading | `cash_summary` | `readOnlyHint` | Cash, buying power and equity per account as last synced, with `as_of` and `stale` |
+| Trading | `cash_summary` | `readOnlyHint` | Cash, buying power and equity per account, with `coverage`, `as_of` and `stale` |
 | Trading | `export_transactions` | `readOnlyHint` | Fills by fill time, for statements |
 | Trading | `place_order` | **`destructiveHint`** | Place an order through a connected broker |
 | Trading | `sync_portfolio` | write | Force-sync positions, balances, and orders across brokers |
@@ -83,13 +83,21 @@ Commands, skills and agents use only figures a tool returns. Where a template as
 |--------|--------------------|
 | Holdings: quantity, average cost, market value, unrealized P&L | `list_positions` (page until a short page; read `account_errors`) |
 | Sector of a holding | `list_positions` `sector`, when recorded. Often null: then "sector not recorded", never a guess |
-| Equity, cash, buying power per account | `cash_summary` (last sync; say when `stale` is true) |
+| Equity, cash, buying power per account | `cash_summary` with source, timestamp, currency and any balance error |
 | Which accounts exist, paper or live, tradable | `list_accounts` (it holds no balances) |
 | Current price, day change, bid/ask, today's volume | `get_market_data` |
 | 52-week range, moving averages, RSI, relative volume, average daily volume, realized volatility, per-holding beta, correlations, covariance | Computed from `get_bars` daily bars (a year for 52-week figures, SPY bars for beta) |
 | Portfolio VaR, Sharpe, Sortino, max drawdown, beta, alpha, concentration, holdings correlation | `compute_risk`. These are today's holdings at today's weights replayed over `return_window`; quote its `method_note`, never call them the account's track record |
 | Saved backtest metrics | `get_backtest_results`, `get_backtest_result` |
 | Fills for statements | `export_transactions` |
+
+### Account coverage
+
+- Page `list_positions` from `offset` zero. Increase the offset by the number returned until a page is shorter than `limit`. Read `account_errors` on every page. An unread account has unknown holdings.
+- Match `list_accounts`, `list_positions` and `cash_summary` by broker, environment and `account_id`. Display each missing balance with its `error`, `error_code` or `coverage` reason. Describe `not_synced` as no synced balance, `no_balance_source` as no source and `broker_unreadable` as an unsuccessful broker read. Report position errors separately. A verified zero is a valid amount.
+- Use only the instrument’s reported `currency` for that position. Keep the account’s balance currency separate, including for TradeStation. Report missing currencies and avoid portfolio totals across currencies or environments.
+- Use a verified opening date for a holding period. A null Alpaca `created_at` means the opening time is unavailable. Older snapshots can change IDs and timestamps on sync. Compare by account scope and exact instrument, including any contract.
+- For `compute_risk`, show `account_coverage.source`, `account_coverage.excluded_accounts` and reasons. A stored snapshot can omit live accounts. Verify coverage against all position pages, including TradeStation. Identify partial or unverified scope before quoting any subset figures. Withhold portfolio-wide metrics and trade sizing until verified.
 
 **Not available from any CPZAI tool:** option chains, implied volatility, IV rank or percentile, Greeks, put/call ratio, skew and term structure; company fundamentals (P/E, ROE, margins, revenue, EPS, estimates, market cap, dividends, earnings dates); factor exposures or tilts; margin used; week or month account P&L; per-position contribution to VaR (compute it from `get_bars` covariance if needed and say so); starting a backtest.
 

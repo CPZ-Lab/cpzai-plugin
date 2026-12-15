@@ -41,15 +41,17 @@ PORTFOLIO SYNC
 ══════════════
 Accounts synced:  [Count]
 Broker(s):        [Alpaca, IBKR, ...]
-Status:           ✓ Complete
+Status:           [reported sync outcome]
 Last sync:        [Timestamp]
 ```
 
 ### 3. Updated Summary
 
 After sync completes, show the refreshed state:
-- Cash and buying power per environment from `cash_summary` `totals.by_environment` (paper and live on separate lines, never added together), equity per account, and which accounts have no balance
-- Position count
+- Match `cash_summary` by broker, environment and `account_id`. Show `as_of`, `stale` and `coverage` for each account. Explain missing cash, buying power or equity with the returned `error`, `error_code` or coverage reason. If none is provided, say "not available from CPZAI". Keep position errors separate. Never treat missing values as zero. Use `totals.by_environment` only for complete, single-currency groups.
+- Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete. Show the verified position count.
+- Use each position’s own `currency`. If absent, say "position currency not available from CPZAI". A balance currency applies only to that balance. Keep paper, live and different currencies separate. Exclude unknown currencies from totals and flag the gap.
+- Use stable Alpaca position `id` where supplied. Older snapshots may have a new ID and `created_at` on every sync. A null date means the opening time is unavailable. Compare snapshots by broker, environment, account and exact instrument or contract. Never infer a trade, opening date or holding period from snapshot metadata. Require a verified opening date for a holding period, otherwise write "not available from CPZAI".
 - Any changes since last sync (new fills, position changes)
 
 ### 4. Next Steps

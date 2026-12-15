@@ -136,6 +136,10 @@ CPZAI integrates with multiple data providers:
 
 When ~~cpzai is connected, execute this workflow:
 
+Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+
+Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
+
 1. **`get_market_data`**: fetch real-time quotes (price, change, bid/ask, volume) for target symbols
 2. **`get_bars`**: daily history for the indicators in this skill (moving averages, RSI, relative volume, 52-week range, realized volatility)
 3. **`list_positions`**: check if any scanned symbols are already in the portfolio

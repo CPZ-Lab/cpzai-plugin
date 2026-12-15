@@ -61,7 +61,7 @@ Parse the user's input and confirm all required fields:
 If ~~cpzai is connected:
 - Call `list_accounts` to pick the account: it must be `tradable`, and its `environment` must be the one intended. If the account is live and the plugin's default environment is paper, stop and ask the user to confirm a live trade explicitly
 - Call `cash_summary` for that account's buying power (last sync: if `stale` is true or it has no balance source, say the buying power is not known; never assume it is sufficient)
-- Call `list_positions` to check existing exposure to this symbol
+- Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete. Verify the existing position in this symbol on the selected account. Stop before submitting an order if that exposure is unknown.
 - Call `get_market_data` to get the current price
 
 Present a confirmation:

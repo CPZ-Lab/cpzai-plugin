@@ -195,6 +195,55 @@ class Paging(unittest.TestCase):
             self.assertIn("until a page comes back shorter than the limit", text(rel), rel)
 
 
+class AccountReports(unittest.TestCase):
+    """The shipped instructions are the reporting interface of this plugin."""
+
+    def test_every_positions_workflow_requires_all_pages_and_account_errors(self):
+        for f in FILES:
+            rel = str(f.relative_to(PLUGIN))
+            body = text(rel).split("\n---", 1)[1]
+            if "list_positions" in tools(rel) or "`list_positions`" in body:
+                with self.subTest(workflow=rel):
+                    for step in ("`offset`", "until a page comes back shorter than the limit",
+                                 "`account_errors`", "partial", "withhold"):
+                        self.assertIn(step, body)
+                    if "`compute_risk`" in body:
+                        self.assertIn("excluded_accounts", body)
+
+    def test_missing_position_metadata_and_balances_stay_distinct(self):
+        for name in ("positions", "portfolio-review", "sync"):
+            body = text(f"commands/{name}.md")
+            with self.subTest(command=name):
+                self.assertIn("`error_code`", body)
+                self.assertIn("`coverage`", body)
+                self.assertIn("position currency not available from CPZAI", body)
+                self.assertIn("`created_at`", body)
+                self.assertIn("verified opening date", body)
+
+    def test_intraday_liquidity_and_order_size_use_different_baselines(self):
+        body = text("agents/execution-reviewer.md")
+        quality, size = body.split("### 4. Market quality")[1].split("### 5. Sizing sanity")
+        self.assertIn("same-time average", quality)
+        self.assertIn("intraday bars", quality)
+        self.assertIn("average daily volume", size)
+
+    def test_unavailable_earnings_and_factor_data(self):
+        self.assertIn("tilts are not available from CPZAI", text("agents/risk-auditor.md"))
+        self.assertIn("Earnings dates, consensus estimates and past surprises are not available from CPZAI",
+                      text("commands/earnings-preview.md"))
+
+    def test_excess_return_and_calendar_conventions(self):
+        analytics = text("skills/portfolio-analytics/SKILL.md")
+        volatility = text("skills/volatility-and-derivatives/SKILL.md")
+        for body in (analytics, text("skills/backtesting/SKILL.md")):
+            self.assertIn("(R_p - R_f) - β × (R_m - R_f)", body)
+        self.assertIn("30 days before through 30 days after", analytics)
+        for body in (analytics, volatility):
+            self.assertIn("√D", body)
+            self.assertIn("D = 252", body)
+            self.assertIn("D = 365", body)
+
+
 class Environments(unittest.TestCase):
     """cpzai#3120: paper and live money are never one total."""
 

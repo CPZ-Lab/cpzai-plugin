@@ -53,6 +53,7 @@ For every proposed order, walk through all seven steps and document each.
 **Reject if:** buying power is insufficient, or it is not known and the user has not confirmed it.
 
 ### 3. Existing exposure
+- Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
 - Does the user already hold this symbol? (`list_positions`)
 - Will this order increase or reduce concentration?
 - Are there pending open orders in the same symbol? (`list_orders status=open symbol=...`)
@@ -61,10 +62,10 @@ For every proposed order, walk through all seven steps and document each.
 
 ### 4. Market quality
 - What's the current bid/ask spread? (`get_market_data`)
-- Is volume reasonable today vs typical? (today's volume from `get_market_data` against the 20-day average from `get_bars` daily bars)
+- Compare cumulative regular-session volume through the last completed minute with the average through that same minute of the prior 20 comparable sessions. Use `get_bars` intraday bars on the same feed and exchange clock. Exclude extended hours. If history or the current interval is incomplete, the baseline is zero, or the session has not begun, mark volume unavailable and flag it for review.
 - Is the symbol currently halted, in auction, or in late session?
 
-**Reject if:** the spread is more than 50 bps for a security where it's typically tight (suggests halt, news, or low liquidity moment), or volume is < 10% of typical (indicates illiquid window).
+**Reject** when the spread exceeds 50 bps for a normally tight security or verified cumulative volume is below 10% of the same-time average. Never compare a partial session with full-day ADV or reject on missing volume alone.
 
 ### 5. Sizing sanity
 - Is the order size > 1% of the symbol's average daily volume? (ADV from 20 sessions of `get_bars`; market impact concern)
@@ -74,7 +75,7 @@ For every proposed order, walk through all seven steps and document each.
 **Flag if:** order is more than 1% of ADV (suggest splitting); reject if order is more than 5% of ADV.
 
 ### 6. Risk impact
-- Run `compute_risk` to get the current risk score.
+- Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
 - Estimate the post-trade risk impact (qualitative if needed):
   - Will VaR increase materially?
   - Does this trade increase or reduce a flagged concentration?
@@ -98,7 +99,7 @@ Account:           [Broker — Live/Paper] ✓ / ✗ / ⚠
 Buying Power:      $X,XXX (need $X,XXX) ✓ / ✗
 Existing Position: [None | XX shares @ $XXX avg]
 Open Orders:       [None | N pending in this symbol] ✓ / ⚠
-Market Quality:    Spread $X.XX (X bps), Vol X% of avg ✓ / ⚠
+Market Quality:    Spread $X.XX (X bps), Vol X% of same-time avg ✓ / ⚠
 Sizing:            X% of ADV ✓ / ⚠ / ✗
 Risk Impact:       VaR $X,XXX → ~$X,XXX (Δ X.X%) ✓ / ⚠
 

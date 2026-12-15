@@ -256,9 +256,13 @@ Add tax costs as asymmetric transaction costs:
 
 ## CPZAI Tool Chaining for Portfolio Optimization
 
+Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+
+Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
+
 1. **`list_positions`** — get current portfolio weights and values
 2. **`get_bars`**: daily history for the universe and current holdings: expected returns and the covariance matrix are estimated from it
 3. **`compute_risk`**: current portfolio risk summary (VaR, Sharpe, drawdown); it returns no covariance inputs
 4. **Run optimization** — apply chosen method (HRP, mean-variance, risk parity) using the data above
-5. **`place_order`** — execute the rebalancing trades
+5. Present a proposed rebalance for manual review only after verifying coverage. Leave order submission to the user.
 6. **`list_risk_snapshots`** — monitor risk before and after rebalancing

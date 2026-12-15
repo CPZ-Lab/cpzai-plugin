@@ -37,8 +37,8 @@ Generate a comprehensive earnings preview — consensus expectations, key metric
 ### 1. Identify Upcoming Earnings
 
 If ~~cpzai is connected:
-- Call `list_positions` and `get_market_data` to check which holdings have upcoming earnings
-- Use available data to ground the preview
+- For a portfolio preview, identify held symbols only. Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+- Use `get_market_data` only for prices. Earnings dates, consensus estimates and past surprises are not available from CPZAI. Only list confirmed reports with dated issuer sources or user-supplied evidence. Cite the source, distinguish external data, and omit unsupported events, forecasts and trade ideas. Never send account data or a private holdings list to an external search.
 
 For the target ticker(s), establish:
 
@@ -129,4 +129,4 @@ Note other events around the earnings date:
 
 - "Run `/cpzai:equity-research` for a full fundamental deep dive"
 - "Run `/cpzai:options-analysis` to structure an earnings trade"
-- "Run `/cpzai:risk-report` to see earnings exposure across your portfolio"
+- "Run `/cpzai:risk-report` to review portfolio risk separately."

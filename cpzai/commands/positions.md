@@ -28,48 +28,44 @@ No arguments needed — pulls all open positions from connected accounts.
 ### 1. Fetch Positions
 
 If ~~cpzai is connected:
-- Call `list_positions` and keep paging (`offset` += rows returned) until a page comes back shorter than the limit; `count` is the page size, not the total. Read `account_errors`: an account named there was not read, so totals leave it out and say so
-- Call `cash_summary` for equity and buying power per account (last sync: show `as_of`, and say so when `stale` is true)
+- Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+- Match `cash_summary` by broker, environment and `account_id`. Show `as_of`, `stale` and `coverage` for each account. Explain missing cash, buying power or equity with the returned `error`, `error_code` or coverage reason. If none is provided, say "not available from CPZAI". Keep position errors separate. Never treat missing values as zero.
 - Call `list_accounts` for each account's broker and environment (paper or live); it holds no balances
 - Call `get_market_data` for current prices on all held symbols
 
 If no connection:
 > Connect your CPZAI account to pull live positions. Go to **Settings → Connected Apps** to link your broker.
 
+Use each position’s own `currency`. If absent, say "position currency not available from CPZAI". A balance currency applies only to that balance. Keep paper, live and different currencies separate. Exclude unknown currencies from totals and flag the gap.
+
+Use stable Alpaca position `id` where supplied. Older snapshots may have a new ID and `created_at` on every sync. A null date means the opening time is unavailable. Compare snapshots by broker, environment, account and exact instrument or contract. Never infer a trade, opening date or holding period from snapshot metadata. Require a verified opening date for a holding period, otherwise write "not available from CPZAI".
+
 ### 2. Account Summary
 
 ```
 PORTFOLIO — [Date]
 ══════════════════
-Paper:            Equity $XX,XXX.XX   Buying Power $XX,XXX.XX
-Live:             Equity $XX,XXX.XX   Buying Power $XX,XXX.XX
-Positions:        XX open
-Today's P&L:      +$XXX.XX (+X.XX%)
+Broker / environment / account:   [account]
+Balance currency:                 [currency]
+Equity / cash / buying power:     [amounts or reasons]
+Coverage and last update:         [status and time]
+Positions read:                   [count and errors]
+Daily P&L:                        [amount and currency if known]
 ```
 
-Paper and live money are never added together: `cash_summary` leaves its headline total empty when both are present, and `totals.by_environment` has each.
+Paper and live money are never added together. Use `totals.by_environment` only when coverage is complete and the amounts share one currency.
 
 ### 3. Holdings Table
 
-| Symbol | Shares | Avg Cost | Current | P&L ($) | P&L (%) | Weight |
-|--------|--------|----------|---------|---------|---------|--------|
-| AAPL | 50 | $175.00 | $185.00 | +$500 | +5.7% | 15.2% |
-| MSFT | 30 | $380.00 | $395.00 | +$450 | +3.9% | 19.5% |
-| ... | ... | ... | ... | ... | ... | ... |
-| **Total** | | | | **+$X,XXX** | **+X.X%** | **100%** |
+| Account | Instrument | Currency | Quantity | Avg cost | Current | P&L | Return | Weight |
+|---------|------------|----------|----------|----------|---------|-----|--------|--------|
+| ... | ... | ... | ... | ... | ... | ... | ... | ... |
 
-Sort by weight (largest first).
+Sort by weight where verifiable. Show partial coverage before any results.
 
 ### 4. Today's Movers
 
-Highlight the biggest daily movers:
-
-**Top Gainers:**
-- AAPL: +X.X% ($+X.XX)
-- MSFT: +X.X% ($+X.XX)
-
-**Top Losers:**
-- TSLA: -X.X% ($-X.XX)
+Rank the verified daily price changes within each currency and environment. Show the largest gains and losses with their symbols.
 
 ### 5. Quick Flags
 

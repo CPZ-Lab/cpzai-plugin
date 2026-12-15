@@ -236,6 +236,14 @@ Apply betas and correlations to estimate portfolio impact under each scenario.
 
 When ~~cpzai is connected, execute this workflow:
 
+Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+
+Match `cash_summary` by broker, environment and `account_id`. Show `as_of`, `stale` and `coverage` for each account. Explain missing cash, buying power or equity with the returned `error`, `error_code` or coverage reason. If none is provided, say "not available from CPZAI". Keep position errors separate. Never treat missing values as zero.
+
+Use each position’s own `currency`. If absent, say "position currency not available from CPZAI". A balance currency applies only to that balance. Keep paper, live and different currencies separate. Exclude unknown currencies from totals and flag the gap.
+
+Read `compute_risk` `account_coverage.source` and list `excluded_accounts` with their reasons. Check coverage against the paged holdings for the same accounts and environments, including live TradeStation positions. Compare counts and exposure only on a matching currency and valuation basis. Matching totals alone cannot prove coverage. For omitted or unverified accounts, identify the gaps, label risk partial and withhold portfolio-wide metrics, sizing and trade suggestions. A missing stored position does not mean zero exposure.
+
 1. **`list_positions`** — get all open positions with market values and entry prices
 2. **`cash_summary`**: account equity and buying power as last synced (margin usage is not available from CPZAI; `list_accounts` holds no balances)
 3. **`get_market_data`** — fetch current prices for all held symbols (for real-time P&L)
@@ -244,5 +252,5 @@ When ~~cpzai is connected, execute this workflow:
 6. **Synthesize:** combine position data with risk metrics to identify concentration, correlation clusters, and exposure limit violations. Compare current risk score to the 30-day trend. Flag deterioration.
 
 If risk flags are identified:
-7. **`place_order`** — execute risk-reduction trades (trim oversized positions, add hedges)
+7. Present verified risk-reduction ideas for manual review. Leave order submission to the user.
 8. **`compute_risk`** — recompute to verify improvement after adjustments

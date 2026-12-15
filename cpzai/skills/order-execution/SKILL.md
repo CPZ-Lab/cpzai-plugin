@@ -216,6 +216,10 @@ Available for users who need:
 
 When ~~cpzai is connected, execute this workflow:
 
+Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+
+Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
+
 **Pre-trade:**
 1. **`list_accounts`**: verify the account is `tradable` and in the intended `environment` (paper or live); **`cash_summary`**: its buying power (last sync; unknown if `stale`)
 2. **`list_positions`** — check current holdings to avoid duplicates or unintended concentration
