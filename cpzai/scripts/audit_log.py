@@ -6,20 +6,24 @@ ${CLAUDE_PLUGIN_DATA}/audit.log, the file the compliance skill calls the
 primary audit source (cpzai#3024). Each record has:
 
   ts, event, tool          when, request or completion event, which tool
+  tool_use_id              pairs a request with its completion, when supplied
   ok                       false when the tool answered an error or a refusal,
                            true when it answered without one, null when the
-                           answer says neither or the call failed without an
-                           answer (a timeout can still have placed the order:
-                           the record says to reconcile)
+                           answer says neither, the call failed without an
+                           answer, or a write met a timeout, a server error or
+                           a conflict (409) without a refusal code: the order
+                           can still have been placed, so the record says to
+                           reconcile
   is_interrupt, duration_ms  on a failed call, as Claude Code reports them
   input                    the full tool input, with any credential-like field
                            replaced by "[redacted]"; create_connection's
                            configuration is logged as its field names only;
                            never cut short
-The log file is created owner-read/write only (0600).
   order_id, status         from the tool's answer when it carries them
                            (place_order: the broker's order id and status)
   error                    the tool's error text, when there is one
+
+The log file is created owner-read/write only (0600).
 
 A record that cannot be built is still written, with the reason, so a call is
 never silently missing from the log.
