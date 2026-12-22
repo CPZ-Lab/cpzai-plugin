@@ -75,7 +75,7 @@ For every proposed order, walk through all seven steps and document each.
 **Flag if:** order is more than 1% of ADV (suggest splitting); reject if order is more than 5% of ADV.
 
 ### 6. Risk impact
-- Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
+- `compute_risk` works from the positions CPZAI last synced and does not report which accounts it covered. Compare the symbols in its `position_weights` with the paged holdings. If a holding is missing, name it, label the risk figures partial and do not size trades from them. Quote `unavailable_reasons` and `bar_data_warning` when present.
 - Estimate the post-trade risk impact (qualitative if needed):
   - Will VaR increase materially?
   - Does this trade increase or reduce a flagged concentration?

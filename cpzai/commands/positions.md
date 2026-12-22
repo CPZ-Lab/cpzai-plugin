@@ -36,9 +36,9 @@ If ~~cpzai is connected:
 If no connection:
 > Connect your CPZAI account to pull live positions. Go to **Settings → Connected Apps** to link your broker.
 
-Use each position’s own `currency`. If absent, say "position currency not available from CPZAI". A balance currency applies only to that balance. Keep paper, live and different currencies separate. Exclude unknown currencies from totals and flag the gap.
+Most `list_positions` rows carry no `currency`. Use the row's own when present, otherwise the `currency` that `cash_summary` gives for that account (`account_key` on a position is `account_id` there). If neither exists, say "position currency not available from CPZAI" and leave that position out of totals. Never add paper to live or one currency to another.
 
-Use stable Alpaca position `id` where supplied. Older snapshots may have a new ID and `created_at` on every sync. A null date means the opening time is unavailable. Compare snapshots by broker, environment, account and exact instrument or contract. Never infer a trade, opening date or holding period from snapshot metadata. Require a verified opening date for a holding period, otherwise write "not available from CPZAI".
+A position's `created_at` is when CPZAI recorded the row and can change on a sync, so it is not the opening date. Give a holding period only from a verified opening date, otherwise write "not available from CPZAI".
 
 ### 2. Account Summary
 

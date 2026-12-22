@@ -41,7 +41,7 @@ If ~~cpzai is connected:
 - To check which symbols are already held, read the holdings first. Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
 - Call `get_market_data` for the underlying (price, volume, day move). It does not quote option contracts
 - Call `get_bars` for a year of the underlying's daily bars: realized volatility (HV) is computed from them
-- If the user holds the underlying, run the risk check. Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
+- If the user holds the underlying, run the risk check. `compute_risk` works from the positions CPZAI last synced and does not report which accounts it covered. Compare the symbols in its `position_weights` with the paged holdings. If a holding is missing, name it, label the risk figures partial and do not size trades from them. Quote `unavailable_reasons` and `bar_data_warning` when present.
 
 **No CPZAI tool returns option chains, option quotes, implied volatility, IV rank, Greeks, put/call ratio, skew or term structure.** Mark each of those "not available from CPZAI" in the templates below. If the user pastes option quotes or IVs, use them and label them as user-supplied; Greeks may then be computed from them with a stated model (e.g. Black-Scholes), labeled as computed here.
 

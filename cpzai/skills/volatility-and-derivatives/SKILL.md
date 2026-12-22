@@ -244,7 +244,7 @@ Trade volatility across:
 
 Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
 
-Check `compute_risk` `account_coverage.excluded_accounts` and verify the same accounts and holdings are covered. If coverage is partial or uncertain, report the gap and withhold portfolio-wide risk and trade sizing.
+`compute_risk` works from the positions CPZAI last synced and does not report which accounts it covered. Compare the symbols in its `position_weights` with the paged holdings. If a holding is missing, name it, label the risk figures partial and do not size trades from them. Quote `unavailable_reasons` and `bar_data_warning` when present.
 
 1. **`get_market_data`**: current price of the underlying; **`get_bars`**: its history, for realized volatility. No CPZAI tool returns option chains, implied volatility or Greeks: mark them "not available from CPZAI" unless the user supplies them
 2. **`compute_risk`** — get portfolio-level vol, VaR, and beta

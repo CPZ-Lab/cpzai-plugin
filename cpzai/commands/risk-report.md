@@ -49,9 +49,9 @@ If ~~cpzai is connected:
 If no connection:
 > Connect your CPZAI account to pull live portfolio data. To analyze manually, provide your current positions (symbol, quantity, entry price).
 
-Use each position’s own `currency`. If absent, say "position currency not available from CPZAI". A balance currency applies only to that balance. Keep paper, live and different currencies separate. Exclude unknown currencies from totals and flag the gap.
+Most `list_positions` rows carry no `currency`. Use the row's own when present, otherwise the `currency` that `cash_summary` gives for that account (`account_key` on a position is `account_id` there). If neither exists, say "position currency not available from CPZAI" and leave that position out of totals. Never add paper to live or one currency to another.
 
-Read `compute_risk` `account_coverage.source` and list `excluded_accounts` with their reasons. Check coverage against the paged holdings for the same accounts and environments, including live TradeStation positions. Compare counts and exposure only on a matching currency and valuation basis. Matching totals alone cannot prove coverage. For omitted or unverified accounts, identify the gaps, label risk partial and withhold portfolio-wide metrics, sizing and trade suggestions. A missing stored position does not mean zero exposure.
+`compute_risk` works from the positions CPZAI last synced and does not report which accounts it covered. Compare the symbols in its `position_weights` with the paged holdings. If a holding is missing, name it, label the risk figures partial and do not size trades from them. Quote `unavailable_reasons` and `bar_data_warning` when present.
 
 ### 2. Risk Metrics Summary
 

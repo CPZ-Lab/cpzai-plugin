@@ -208,7 +208,12 @@ class AccountReports(unittest.TestCase):
                                  "`account_errors`", "partial", "withhold"):
                         self.assertIn(step, body)
                     if "`compute_risk`" in body:
-                        self.assertIn("excluded_accounts", body)
+                        self.assertIn("`position_weights`", body)
+
+    def test_no_file_reads_coverage_fields_compute_risk_does_not_return(self):
+        # A rule to withhold figures until such a field is checked withholds them always.
+        for f in [*FILES, PLUGIN / "CONNECTORS.md"]:
+            self.assertNotRegex(f.read_text(encoding="utf-8"), "account_coverage|excluded_accounts", f)
 
     def test_missing_position_metadata_and_balances_stay_distinct(self):
         for name in ("positions", "portfolio-review", "sync"):
