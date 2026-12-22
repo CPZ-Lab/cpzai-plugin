@@ -20,7 +20,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shlex
 import stat
 import sys
 from pathlib import Path
@@ -206,13 +205,14 @@ def validate_hooks() -> None:
                     cmd = hk.get("command", "")
                     # Variable substitution check
                     if "${CLAUDE_PLUGIN_ROOT}" in cmd:
-                        rel = cmd.replace("${CLAUDE_PLUGIN_ROOT}/", "")
-                        try:
-                            rel, = shlex.split(rel)
-                        except ValueError:
-                            err(f"{path}: expected one quoted script path for {event}")
+                        m = re.match(r'"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]+)"(?=\s|$)', cmd)
+                        if not m:
+                            err(f"{path}: {event} must start with one double-quoted script path")
                             continue
-                        target = PLUGIN / rel
+                        if hk.get("shell") != "bash":
+                            err(f"{path}: {event} needs \"shell\": \"bash\" (PowerShell prints a quoted path "
+                                "instead of running it, and exits 0)")
+                        target = PLUGIN / m.group(1)
                         if not target.exists():
                             err(f"{path}: command references non-existent {target}")
                         elif os.name != "nt" and not (target.stat().st_mode & stat.S_IXUSR):

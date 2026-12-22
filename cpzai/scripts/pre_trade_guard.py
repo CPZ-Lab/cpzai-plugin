@@ -32,6 +32,9 @@ from audit_log import write_record
 
 TOOL_NAME = re.compile(r"^mcp__(?:plugin_cpzai_)?cpzai__([a-z0-9_]+)$")
 
+# The end of an OCC option symbol: expiry, call or put, strike.
+OPTION_SYMBOL = re.compile(r"\d{6}[CP]\d+(?:\.\d+)?\s*$", re.I)
+
 # Tools that move money or run code that can.
 TRADING = {"place_order", "execute_strategy"}
 # Tools that change platform state.
@@ -78,13 +81,18 @@ def describe(tool: str, inp: dict, default_env: str) -> str:
             price += (" " if kind == "limit" else " limit ") + str(inp["price"])
         if inp.get("stop_price") is not None:
             price += (" " if kind == "stop" else " stop ") + str(inp["stop_price"])
-        effect = inp.get("position_effect")
-        side = field(inp, "side").lower()
+        effect = str(inp.get("position_effect") or "").strip().lower()
+        side = field(inp, "side").strip().lower()
         effect_note = ""
         if side == "sell" and effect == "open":
             effect_note = "Sell to open. This writes an option and opens a short option position. "
-        elif effect is not None:
+        elif effect:
             effect_note = f"{side.capitalize()} to {effect}. "
+        elif side == "sell" and OPTION_SYMBOL.search(field(inp, "symbol")):
+            effect_note = (
+                "The order does not say whether it opens or closes: if this account does not hold the option, "
+                "it would open a short option position. "
+            )
         env_note = (
             "Your default trading environment is paper: approve only if this account is a paper account. "
             "A live account trades real money."
@@ -149,7 +157,8 @@ def decide(raw: str) -> str | None:
 
 def main() -> int:
     try:
-        reason = decide(sys.stdin.read())
+        # The event is UTF-8 whatever the console code page is (Windows: cp1252).
+        reason = decide(sys.stdin.buffer.read().decode("utf-8"))
     except Exception as e:  # Fail closed: an error here must never let the call through unasked.
         reason = f"{UNREADABLE} ({type(e).__name__})"
     if reason is not None:

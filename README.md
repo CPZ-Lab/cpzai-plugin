@@ -228,7 +228,7 @@ Provide the key/secret via `/plugin` UI on first use; they're stored in your sys
 | `401 Unauthorized` from any tool call | Missing or invalid API credentials | `claude /plugin` → `cpzai` → **Configure** → re-enter key + secret |
 | Plugin not loading | Manifest schema error | From the source checkout run `python3 -X utf8 tests/validate.py`. Use `py -3 -X utf8 tests/validate.py` on Windows. The full offline suite needs Bash and Python 3 on macOS, Linux or WSL. |
 | Slash commands not appearing | Plugin disabled | `claude plugin enable cpzai@cpzai-plugin` |
-| Guard blocks the call or the banner says `guard=OFF` | Hook startup or runtime failure | Keep confirmation enabled. Verify `python3 --version` works in the client shell, check the hook error and script permissions, then restart the client. A normal permission prompt asks you to review the call once. |
+| Guard blocks the call or the banner says `guard=OFF` | Hook startup or runtime failure | Keep confirmation enabled. Verify `python3 --version` works in the client shell, check the hook error and script permissions, then restart the client. On Windows the hooks run in Git Bash: install Git for Windows, and make sure `python3` (not only `python` or `py`) works there. A normal permission prompt asks you to review the call once. |
 | `tools/list` empty | MCP server unreachable | `bash tests/smoke-mcp.sh` to confirm endpoint health |
 | Audit log missing | Hook failed or plugin data folder is inaccessible | Check the hook error, script permissions and write access to the plugin data folder. Reconcile any uncertain order with the broker. |
 

@@ -63,7 +63,10 @@ make check   # = bash tests/run-all.sh --offline; about 3 seconds, no network
 - **The guard asks, and fails closed.** `scripts/pre_trade_guard.py` answers
   `permissionDecision: "ask"`, so approval happens in the client's own prompt, never on
   the model's word. Unreadable events, unknown tool names and errors inside the guard
-  are asked about. The PreToolUse entry keeps `"onFailure": "block"`. Only
+  are asked about. The PreToolUse entry keeps `"onFailure": "block"`,
+  and its command ends in `exit 2` so older clients block too. Every hook command
+  double-quotes the script path and keeps `"shell": "bash"`: PowerShell prints a quoted
+  path instead of running it and exits 0, which would let the call through. Only
   `require_trade_confirmation` set to false/0/no/off turns asking off, and
   `scripts/session-start.sh` must read that option exactly as the guard does.
 - **Safe defaults.** `default_environment` defaults to `paper` and

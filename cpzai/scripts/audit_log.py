@@ -123,10 +123,23 @@ def pick(body, *keys):
     return None
 
 
+# Answers that say the request was turned down, whatever their HTTP status.
+REFUSAL_CODES = {"insufficient_buying_power", "order_rejected", "broker_rejected", "invalid_arguments"}
+
+
 def uncertain_write(body) -> bool:
+    """A status that does not say whether the write happened.
+
+    409 answers both a refusal and a resend of an order already at the broker,
+    so it counts as a refusal only with a code that names one.
+    """
     status = pick(body, "upstream_status")
-    return pick(body, "operation_outcome") == "unknown" or (
-        isinstance(status, int) and (status == 408 or status >= 500)
+    if pick(body, "operation_outcome") == "unknown":
+        return True
+    if not isinstance(status, int):
+        return False
+    return status in (408, 499) or status >= 500 or (
+        status == 409 and pick(body, "upstream_code", "code") not in REFUSAL_CODES
     )
 
 
@@ -171,8 +184,8 @@ def record(event: dict) -> dict:
         upstream = pick(body, "upstream_status")
         code = pick(body, "upstream_code", "code")
         refused = (
-            (isinstance(upstream, int) and 400 <= upstream < 500 and upstream != 408)
-            or code in ("insufficient_buying_power", "order_rejected", "broker_rejected", "invalid_arguments")
+            (isinstance(upstream, int) and 400 <= upstream < 500)
+            or code in REFUSAL_CODES
             or pick(body, "status") in ("rejected", "refused", "denied")
             or (short == "place_order" and isinstance(reason, str) and reason.strip().lower() in (
                 "insufficient buying power", "order rejected", "order refused",
@@ -225,7 +238,8 @@ def write_record(raw: str) -> None:
 
 
 def main() -> int:
-    write_record(sys.stdin.read())
+    # The event is UTF-8 whatever the console code page is (Windows: cp1252).
+    write_record(sys.stdin.buffer.read().decode("utf-8", errors="replace"))
     return 0
 
 

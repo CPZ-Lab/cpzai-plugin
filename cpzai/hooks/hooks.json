@@ -5,7 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh\""
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/session-start.sh\"",
+            "shell": "bash"
           }
         ]
       }
@@ -16,7 +17,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/pre_trade_guard.py\"",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/pre_trade_guard.py\" || { echo 'CPZAI safety guard could not run, so this call is blocked. Check that python3 works in this shell, then restart.' >&2; exit 2; }",
+            "shell": "bash",
             "onFailure": "block"
           }
         ]
@@ -28,7 +30,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/audit_log.py\""
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/audit_log.py\"",
+            "shell": "bash"
           }
         ]
       }
@@ -39,7 +42,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/audit_log.py\""
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/scripts/audit_log.py\"",
+            "shell": "bash"
           }
         ]
       }
