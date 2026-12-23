@@ -31,7 +31,7 @@ The plugin's `cpzai/.mcp.json` wires `userConfig` values into HTTP headers autom
       "headers": {
         "X-CPZ-Key": "${user_config.cpz_api_key}",
         "X-CPZ-Secret": "${user_config.cpz_api_secret}",
-        "X-CPZ-Client": "claude-plugin/2.1.0"
+        "X-CPZ-Client": "claude-plugin/2.2.0"
       }
     }
   }
@@ -59,9 +59,9 @@ The CPZAI MCP server's main tools are below; `tools/list` has the full current c
 | Backtesting | `get_backtest_results` | `readOnlyHint` | List saved backtest runs, optionally filtered by strategy. Does not start a run |
 | Backtesting | `get_backtest_result` | `readOnlyHint` | One saved run: configuration, result, code. Does not start a run |
 | Trading | `list_orders` | `readOnlyHint` | Filter by status, symbol, side, strategy |
-| Trading | `list_positions` | `readOnlyHint` | Filter by account or symbol |
+| Trading | `list_positions` | `readOnlyHint` | Filter by account or symbol and page through all results |
 | Trading | `list_accounts` | `readOnlyHint` | Connected accounts: broker, environment (paper/live), tradable. No balances |
-| Trading | `cash_summary` | `readOnlyHint` | Cash, buying power and equity per account as last synced, with `as_of` and `stale` |
+| Trading | `cash_summary` | `readOnlyHint` | Cash, buying power and equity per account, with `coverage`, `as_of` and `stale` |
 | Trading | `export_transactions` | `readOnlyHint` | Fills by fill time, for statements |
 | Trading | `place_order` | **`destructiveHint`** | Place an order through a connected broker |
 | Trading | `sync_portfolio` | write | Force-sync positions, balances, and orders across brokers |
@@ -83,13 +83,21 @@ Commands, skills and agents use only figures a tool returns. Where a template as
 |--------|--------------------|
 | Holdings: quantity, average cost, market value, unrealized P&L | `list_positions` (page until a short page; read `account_errors`) |
 | Sector of a holding | `list_positions` `sector`, when recorded. Often null: then "sector not recorded", never a guess |
-| Equity, cash, buying power per account | `cash_summary` (last sync; say when `stale` is true) |
+| Equity, cash, buying power per account | `cash_summary` with source, timestamp, currency and any balance error |
 | Which accounts exist, paper or live, tradable | `list_accounts` (it holds no balances) |
 | Current price, day change, bid/ask, today's volume | `get_market_data` |
 | 52-week range, moving averages, RSI, relative volume, average daily volume, realized volatility, per-holding beta, correlations, covariance | Computed from `get_bars` daily bars (a year for 52-week figures, SPY bars for beta) |
 | Portfolio VaR, Sharpe, Sortino, max drawdown, beta, alpha, concentration, holdings correlation | `compute_risk`. These are today's holdings at today's weights replayed over `return_window`; quote its `method_note`, never call them the account's track record |
 | Saved backtest metrics | `get_backtest_results`, `get_backtest_result` |
 | Fills for statements | `export_transactions` |
+
+### Account coverage
+
+- Page `list_positions` from `offset` zero. Increase the offset by the number returned until a page is shorter than `limit`. Read `account_errors` on every page. An unread account has unknown holdings.
+- Match `list_accounts`, `list_positions` and `cash_summary` by broker, environment and `account_id`. Display each missing balance with its `error`, `error_code` or `coverage` reason. Describe `not_synced` as no synced balance, `no_balance_source` as no source and `broker_unreadable` as an unsuccessful broker read. Report position errors separately. A verified zero is a valid amount.
+- Most `list_positions` rows carry no `currency`. Use the row's own when present, otherwise the `currency` that `cash_summary` gives for that account (`account_key` on a position is `account_id` there). If neither exists, say "position currency not available from CPZAI" and leave that position out of totals. Never add paper to live or one currency to another.
+- A position's `created_at` is when CPZAI recorded the row and can change on a sync, so it is not the opening date. Give a holding period only from a verified opening date, otherwise write "not available from CPZAI".
+- `compute_risk` works from the positions CPZAI last synced and does not report which accounts it covered. Compare the symbols in its `position_weights` with the paged holdings. If a holding is missing, name it, label the risk figures partial and do not size trades from them. Quote `unavailable_reasons` and `bar_data_warning` when present.
 
 **Not available from any CPZAI tool:** option chains, implied volatility, IV rank or percentile, Greeks, put/call ratio, skew and term structure; company fundamentals (P/E, ROE, margins, revenue, EPS, estimates, market cap, dividends, earnings dates); factor exposures or tilts; margin used; week or month account P&L; per-position contribution to VaR (compute it from `get_bars` covariance if needed and say so); starting a backtest.
 
@@ -121,17 +129,19 @@ allowed-tools:
 
 The default environment is a reminder, not an account check: the order input carries the account id, not its environment, so the hook cannot see whether the account is paper or live. `/cpzai:trade` and the execution-reviewer agent check the account's `environment` with `list_accounts` before an order.
 
-To opt out (not recommended): set `userConfig.require_trade_confirmation = false` via the `/plugin` UI.
+Keep confirmation enabled. A blocked hook needs a working Python interpreter and executable scripts. Review the error and fix the installation before trying again.
 
 ### 3. Audit log
 
-`cpzai/scripts/audit_log.py` runs after every state-changing CPZAI tool call, on `PostToolUse` and on `PostToolUseFailure` (a call that failed outright), and appends one JSON line to `${CLAUDE_PLUGIN_DATA}/audit.log` (typically `~/.claude/plugins/data/cpzai-cpzai-plugin/audit.log`). Record shape:
+The guard appends a `PreToolUse` request to `audit.log` in the plugin data directory before permission. The prompt flags sell-to-open orders as opening a short option. The request proves neither approval nor submission. A cancellation can leave only this record.
+
+`cpzai/scripts/audit_log.py` appends a completion on `PostToolUse` or `PostToolUseFailure`. Match events by `tool_use_id` when supplied. Here is an example completion.
 
 ```json
 {"ts":"2026-11-25T13:00:13Z","event":"PostToolUse","tool":"mcp__plugin_cpzai_cpzai__place_order","ok":true,"input":{"account_id":"PA3...","broker_credential_id":"...","symbol":"AAPL","side":"buy","order_type":"limit","quantity":10,"price":200.5},"order_id":"alp-123","status":"accepted"}
 ```
 
-`ok` is false when the call failed or the tool answered an error or a refusal (with `error` holding the reason), true when it answered without one, and null when the answer says neither; it is never assumed true. `order_id` and `status` come from the tool's answer. The input is recorded whole, with any field named like a key, secret, token or password replaced by `[redacted]`. The log persists across plugin updates.
+A definitive refusal sets `ok` to false. An affirmative reply sets it to true. A request alone, lost reply or uncertain write leaves it null. Check `list_orders` and reconcile with the broker before considering another submission. The reply supplies `order_id` and `status` when available. The log retains the full redacted input, including overlay target account identifiers. Connection configuration is recorded as field names only. The log persists across plugin updates.
 
 ## Privacy Policy
 

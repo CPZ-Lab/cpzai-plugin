@@ -21,9 +21,11 @@ Rigorous approaches to testing trading strategies on historical data without foo
 | Metric | Formula | What it tells you |
 |--------|---------|-------------------|
 | Total return | (End - Start) / Start | Raw performance |
-| Annualized return | (1 + Total)^(252/days) - 1 | Comparable across periods |
-| Alpha | Strategy return - Beta × Market return | Return above market exposure |
-| Information ratio | Alpha / Tracking error | Alpha per unit of active risk |
+| Annualized return | (1 + Total)^(D/periods) - 1 | Use the sampling calendar |
+| Jensen’s alpha | (R_p - R_f) - β × (R_m - R_f) | Return above the CAPM prediction |
+| Information ratio | Mean active return / Tracking error | Active return per unit of active risk |
+
+For daily returns, use D = 252 for US equity sessions and D = 365 for crypto calendar days. Use portfolio, market and risk-free returns from the same period for alpha. If the risk-free return is missing, mark alpha "not available from CPZAI". Active return is portfolio return minus benchmark return. Tracking error is its standard deviation at the same frequency.
 
 ### Risk-Adjusted Metrics
 

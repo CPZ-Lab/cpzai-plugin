@@ -44,18 +44,19 @@ Run portfolio optimization on your current holdings or a proposed portfolio — 
 ### 1. Gather Portfolio Data
 
 If ~~cpzai is connected:
-- Call `list_positions` to get current holdings and weights
+- Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
 - Call `get_market_data` for current prices
 - Call `get_bars` for daily bars of every holding (and any candidate), one to three years: expected returns and the covariance matrix are estimated from these
-- Call `compute_risk` for the current risk profile (it returns summary figures, not covariance inputs)
-- Call `cash_summary` for total equity and cash
+- `compute_risk` works from the positions CPZAI last synced and does not report which accounts it covered. Compare the symbols in its `position_weights` with the paged holdings. If a holding is missing, name it, label the risk figures partial and do not size trades from them. Quote `unavailable_reasons` and `bar_data_warning` when present.
+- Match `cash_summary` by broker, environment and `account_id`. Show `as_of`, `stale` and `coverage` for each account. Explain missing cash, buying power or equity with the returned `error`, `error_code` or coverage reason. If none is provided, say "not available from CPZAI". Keep position errors separate. Never treat missing values as zero.
+- Most `list_positions` rows carry no `currency`. Use the row's own when present, otherwise the `currency` that `cash_summary` gives for that account (`account_key` on a position is `account_id` there). If neither exists, say "position currency not available from CPZAI" and leave that position out of totals. Never add paper to live or one currency to another. Do not size against stale or missing balances.
 
 If no connection:
 > Connect your CPZAI account to optimize your live portfolio. Alternatively, provide a list of holdings (symbol, weight or dollar amount).
 
 ### 2. Current Portfolio Assessment
 
-Show what the user currently has:
+Show verified holdings and all missing data. If a position read failed or risk, currency or balance coverage is incomplete, stop before optimization and do not generate trades.
 
 ```
 CURRENT PORTFOLIO

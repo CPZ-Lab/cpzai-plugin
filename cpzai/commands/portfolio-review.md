@@ -34,15 +34,21 @@ No arguments needed — pulls the full portfolio from connected accounts.
 ### 1. Gather Portfolio Data
 
 If ~~cpzai is connected:
-- Call `list_positions` and keep paging (`offset` += rows returned) until a page comes back shorter than the limit; `count` is the page size, not the total. Read `account_errors`: an account named there was not read, so totals leave it out and say so
-- Call `cash_summary` for equity, cash and buying power per account (last sync; note `stale`)
+- Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+- Match `cash_summary` by broker, environment and `account_id`. Show `as_of`, `stale` and `coverage` for each account. Explain missing cash, buying power or equity with the returned `error`, `error_code` or coverage reason. If none is provided, say "not available from CPZAI". Keep position errors separate. Never treat missing values as zero.
 - Call `list_accounts` for each account's broker and environment; it holds no balances
 - Call `get_market_data` for current prices on all holdings
 - Call `compute_risk` for the latest risk snapshot
-- Call `list_orders` with status `filled` for recent trade history
+- Page `list_orders` with status `filled` for recent activity until a short page. Recent trades alone do not establish when the current position began.
 
 If no connection:
 > Connect your CPZAI account to pull your live portfolio. To review manually, provide your current holdings (symbol, shares, entry price).
+
+Most `list_positions` rows carry no `currency`. Use the row's own when present, otherwise the `currency` that `cash_summary` gives for that account (`account_key` on a position is `account_id` there). If neither exists, say "position currency not available from CPZAI" and leave that position out of totals. Never add paper to live or one currency to another.
+
+A position's `created_at` is when CPZAI recorded the row and can change on a sync, so it is not the opening date. Give a holding period only from a verified opening date, otherwise write "not available from CPZAI".
+
+`compute_risk` works from the positions CPZAI last synced and does not report which accounts it covered. Compare the symbols in its `position_weights` with the paged holdings. If a holding is missing, name it, label the risk figures partial and do not size trades from them. Quote `unavailable_reasons` and `bar_data_warning` when present.
 
 ### 2. Portfolio Overview
 
@@ -50,23 +56,23 @@ If no connection:
 PORTFOLIO REVIEW — [Date]
 ═════════════════════════
 
-Equity (paper):      $XX,XXX     Equity (live): $XX,XXX
-Cash / Buying Power: paper $XX,XXX / $XX,XXX, live $XX,XXX / $XX,XXX
-Positions:           XX open positions
-
-Today's P&L:         $X,XXX (X.X%)   (from `get_market_data` day change x quantity)
+Broker / environment / account:   [account]
+Balance currency:                 [currency]
+Equity / cash / buying power:     [amounts or reasons]
+Coverage and last update:         [status and time]
+Positions read:                   [count and errors]
+Daily P&L:                        [amount and currency if known]
 ```
 
-Paper and live money are never added together: `cash_summary` leaves its headline total empty when both are present, and `totals.by_environment` has each.
+Paper and live money are never added together. Use `totals.by_environment` only when coverage is complete and the amounts share one currency.
 
 ### 3. Holdings Breakdown
 
-| Symbol | Shares | Avg Cost | Current | P&L ($) | P&L (%) | Weight |
-|--------|--------|----------|---------|---------|---------|--------|
-| ... | ... | ... | ... | ... | ... | ... |
-| **Total** | | | | **$X,XXX** | **X.X%** | **100%** |
+| Account | Instrument | Currency | Quantity | Avg cost | Current | P&L | Return | Weight |
+|---------|------------|----------|----------|----------|---------|-----|--------|--------|
+| ... | ... | ... | ... | ... | ... | ... | ... | ... |
 
-Sort by weight (largest first).
+Sort by weight where verifiable. Show partial coverage before any results.
 
 ### 4. Winners and Losers
 
@@ -103,7 +109,7 @@ Pull from the `compute_risk` results. They are today's holdings replayed over `r
 
 ### 7. Actionable Insights
 
-Provide 3-5 specific observations, prioritized:
+If coverage is incomplete, prioritize the missing accounts and stop before recommending changes. Otherwise provide 3-5 specific observations.
 
 1. **Immediate** — Risks that should be addressed now (over-concentrated, stop-loss breached, margin risk)
 2. **This week** — Rebalancing opportunities, harvesting winners/losers

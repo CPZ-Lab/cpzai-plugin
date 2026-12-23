@@ -17,7 +17,7 @@ Every systematic trading operation needs three durable, immutable records:
 2. **Decision audit trail** — the model, parameters, and inputs that produced each order.
 3. **Risk audit trail** — pre-trade and post-trade risk snapshots, exposure breaches, and remediations.
 
-The CPZAI plugin's PostToolUse audit hook writes a single-line JSON record for every state-mutating tool call to `${CLAUDE_PLUGIN_DATA}/audit.log`. Treat that file as your primary local audit source and back it up regularly.
+Back up the plugin data folder’s `audit.log` regularly. Match each guarded request to its completion using `tool_use_id` where available. A request alone cannot establish approval or execution. Treat missing or unknown results as unresolved and reconcile them with broker records before any resubmission.
 
 ## Order Audit Trail
 

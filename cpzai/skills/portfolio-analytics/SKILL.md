@@ -31,11 +31,11 @@ Accounts for the timing and size of cash flows. Shows the investor's actual expe
 ### Annualization
 
 ```
-Annualized Return = (1 + Total Return)^(252/trading_days) - 1
-Annualized Volatility = Daily Volatility × √252
+Annualized Return = (1 + Total Return)^(D/periods) - 1
+Annualized Volatility = Daily Volatility × √D
 ```
 
-252 trading days per year is the standard convention for US equities.
+Use D = 252 for daily US equity sessions and D = 365 for daily crypto calendar returns. Count the return periods on that calendar. For mixed assets, align return intervals first and state the common sampling calendar.
 
 ### Benchmark Selection
 
@@ -82,7 +82,7 @@ Interaction_i = (w_portfolio_i - w_benchmark_i) × (R_portfolio_i - R_benchmark_
 Decomposes returns into factor exposures:
 
 ```
-R_portfolio = α + β_market × R_market + β_size × R_size + β_value × R_value + ... + ε
+R_portfolio - R_f = α + β_market × (R_market - R_f) + β_size × R_size + β_value × R_value + ... + ε
 ```
 
 Common factor models:
@@ -91,7 +91,7 @@ Common factor models:
 - **Fama-French 5-factor:** + profitability, investment
 - **Carhart 4-factor:** market, size, value, momentum
 
-Alpha (α) is the return not explained by factor exposures — the strategy's genuine edge.
+Alpha measures return unexplained by the chosen model. Use portfolio, market and risk-free returns from the same period. If the risk-free return is missing, mark Jensen’s alpha "not available from CPZAI".
 
 ## Portfolio Statistics
 
@@ -100,13 +100,13 @@ Alpha (α) is the return not explained by factor exposures — the strategy's ge
 | Metric | Calculation | Purpose |
 |--------|-------------|---------|
 | Return (ann.) | Annualized TWR | How much you made |
-| Volatility (ann.) | σ × √252 | How much it moved |
+| Volatility (ann.) | σ × √D | How much it moved |
 | Sharpe | (R - Rf) / σ | Return per unit of risk |
 | Sortino | (R - Rf) / σ_down | Return per unit of downside risk |
 | Max drawdown | Largest peak-to-trough | Worst-case loss |
 | Calmar | R_ann / MaxDD | Return per unit of drawdown |
 | Beta | Cov(R_p, R_m) / Var(R_m) | Market sensitivity |
-| Alpha | R_p - β × R_m | Excess return above market exposure |
+| Jensen’s alpha | (R_p - R_f) - β × (R_m - R_f) | Return above the CAPM prediction |
 | R² | Correlation² with benchmark | How much is explained by benchmark |
 
 ### Drawdown Analysis
@@ -146,7 +146,7 @@ Optimal rebalancing frequency balances tracking error against transaction costs.
 
 - Harvest losses when possible (sell losers, buy correlated replacement)
 - Prefer selling short-term losses over long-term losses (higher tax benefit)
-- Avoid wash sales (don't repurchase substantially identical security within 30 days)
+- For US wash sales, check for acquisitions of substantially identical stock or securities from 30 days before through 30 days after the loss sale, including the sale date. See [IRS Publication 550](https://www.irs.gov/publications/p550).
 - Consider holding period — long-term gains taxed at lower rate
 
 ## Reporting
@@ -177,16 +177,26 @@ Include:
 
 When ~~cpzai is connected, execute this workflow:
 
-1. **`sync_portfolio`** — force-sync all broker accounts to ensure positions are current
+Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
+
+Match `cash_summary` by broker, environment and `account_id`. Show `as_of`, `stale` and `coverage` for each account. Explain missing cash, buying power or equity with the returned `error`, `error_code` or coverage reason. If none is provided, say "not available from CPZAI". Keep position errors separate. Never treat missing values as zero.
+
+Most `list_positions` rows carry no `currency`. Use the row's own when present, otherwise the `currency` that `cash_summary` gives for that account (`account_key` on a position is `account_id` there). If neither exists, say "position currency not available from CPZAI" and leave that position out of totals. Never add paper to live or one currency to another.
+
+`compute_risk` works from the positions CPZAI last synced and does not report which accounts it covered. Compare the symbols in its `position_weights` with the paged holdings. If a holding is missing, name it, label the risk figures partial and do not size trades from them. Quote `unavailable_reasons` and `bar_data_warning` when present.
+
+A position's `created_at` is when CPZAI recorded the row and can change on a sync, so it is not the opening date. Give a holding period only from a verified opening date, otherwise write "not available from CPZAI".
+
+1. Use `list_accounts` to identify the requested scope. If balances are stale, report that and suggest a separate user-approved sync.
 2. **`list_positions`** — get all holdings with quantity, entry price, and current P&L
 3. **`cash_summary`**: account equity, cash and buying power as last synced (margin is not available from CPZAI)
 4. **`get_market_data`** — fetch current prices for all held symbols (for real-time valuation)
 5. **`compute_risk`** — get VaR, Sharpe, Sortino, beta, max drawdown, risk score
 6. **`list_risk_snapshots`** — pull 30-day risk history for trend analysis
-7. **`list_orders`** (status=filled, last 30 days) — recent trade history for activity analysis
+7. Page `list_orders` for filled orders over the past 30 days until a short page. Use these for activity only.
 
 **Synthesize:** combine all data into a complete portfolio review:
-- Compute weights from position values / total equity
+- Compute weights only when all position values and current equity are verified within the same currency and environment.
 - Run attribution by sector where `list_positions` records one (factor exposure is not available from CPZAI)
 - Compare risk metrics to historical average from snapshots
 - Flag concentration, correlation, and drawdown concerns

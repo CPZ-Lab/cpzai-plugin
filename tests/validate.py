@@ -70,7 +70,7 @@ def warn(msg: str) -> None:
 
 
 def parse_frontmatter(path: Path) -> tuple[dict, str] | tuple[None, str]:
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     if not text.startswith("---\n"):
         return None, text
     end = text.find("\n---", 4)
@@ -111,7 +111,7 @@ def validate_marketplace() -> None:
         err(f"missing {path}")
         return
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         err(f"{path}: invalid JSON: {e}")
         return
@@ -139,7 +139,7 @@ def validate_plugin_manifest() -> None:
         err(f"missing {path}")
         return
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         err(f"{path}: invalid JSON: {e}")
         return
@@ -171,7 +171,7 @@ def validate_mcp_config() -> None:
         err(f"missing {path}")
         return
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         err(f"{path}: invalid JSON: {e}")
         return
@@ -191,7 +191,7 @@ def validate_hooks() -> None:
         warn(f"missing {path} (hooks are optional)")
         return
     try:
-        data = json.loads(path.read_text())
+        data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         err(f"{path}: invalid JSON: {e}")
         return
@@ -205,12 +205,17 @@ def validate_hooks() -> None:
                     cmd = hk.get("command", "")
                     # Variable substitution check
                     if "${CLAUDE_PLUGIN_ROOT}" in cmd:
-                        rel = cmd.replace("${CLAUDE_PLUGIN_ROOT}/", "")
-                        rel = rel.split()[0]
-                        target = PLUGIN / rel
+                        m = re.match(r'"\$\{CLAUDE_PLUGIN_ROOT\}/([\w./-]+)"(?=\s|$)', cmd)
+                        if not m:
+                            err(f"{path}: {event} must start with one double-quoted script path")
+                            continue
+                        if hk.get("shell") != "bash":
+                            err(f"{path}: {event} needs \"shell\": \"bash\" (PowerShell prints a quoted path "
+                                "instead of running it, and exits 0)")
+                        target = PLUGIN / m.group(1)
                         if not target.exists():
                             err(f"{path}: command references non-existent {target}")
-                        elif not (target.stat().st_mode & stat.S_IXUSR):
+                        elif os.name != "nt" and not (target.stat().st_mode & stat.S_IXUSR):
                             err(f"{target}: not executable (chmod +x required)")
 
 
@@ -310,8 +315,10 @@ def main() -> int:
     scripts_dir = PLUGIN / "scripts"
     scripts = sorted([*scripts_dir.glob("*.sh"), *scripts_dir.glob("*.py")]) if scripts_dir.exists() else []
     print(f"  scripts:  {len(scripts)}")
+    if os.name == "nt":
+        warn("Windows cannot confirm POSIX executable permissions. Check them in WSL or on a Unix checkout.")
     for sc in scripts:
-        if not (sc.stat().st_mode & stat.S_IXUSR):
+        if os.name != "nt" and not (sc.stat().st_mode & stat.S_IXUSR):
             err(f"{sc.relative_to(ROOT)}: not executable")
 
     print()

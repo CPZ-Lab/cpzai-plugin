@@ -56,7 +56,7 @@ Map the user's request to specific quantitative metrics:
 If ~~cpzai is connected:
 - Call `get_market_data` for the universe to get current prices and volume
 - Call `get_bars` (daily, about 13 months) for the price-based factors: momentum, reversal, low volatility and beta, 52-week high proximity
-- Call `list_positions` to flag which screened stocks the user already owns
+- Mark held symbols only after reading all positions. Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete.
 
 **No CPZAI tool returns fundamentals** (P/E, P/B, EV/EBITDA, ROE, margins, growth, estimates, market cap, dividends). Value, quality, size, growth and dividend screens cannot be run from CPZAI data: say so, and mark those columns "not available from CPZAI" rather than filling them from memory.
 

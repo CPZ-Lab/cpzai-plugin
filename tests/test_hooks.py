@@ -14,9 +14,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
+import shutil
 import subprocess
 import sys
-import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,10 +32,10 @@ PLUGIN_NAME = "mcp__plugin_cpzai_cpzai__{}"
 
 
 def run_guard(event: dict | str, **env: str) -> dict | None:
-    full_env = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE_PLUGIN_OPTION_")}
-    full_env.update(env)
     raw = event if isinstance(event, str) else json.dumps(event)
-    out = subprocess.run([str(GUARD)], input=raw, capture_output=True, text=True, env=full_env, check=True)
+    with tempfile.TemporaryDirectory() as home:
+        full_env = {"HOME": home, "PATH": os.environ["PATH"], **env}
+        out = subprocess.run([str(GUARD)], input=raw, capture_output=True, text=True, env=full_env, check=True)
     return json.loads(out.stdout) if out.stdout.strip() else None
 
 
@@ -74,12 +75,79 @@ class HookMatchers(unittest.TestCase):
         for entries in HOOKS["hooks"].values():
             for entry in entries:
                 for hk in entry["hooks"]:
-                    path = PLUGIN / hk["command"].replace("${CLAUDE_PLUGIN_ROOT}/", "").split()[0]
+                    command = shlex.split(hk["command"])[0]
+                    path = PLUGIN / command.partition("/")[2]
                     self.assertTrue(path.exists(), path)
                     self.assertTrue(os.access(path, os.X_OK), path)
 
+    def test_every_command_is_pinned_to_bash(self):
+        # On Windows without Git Bash the client runs an unpinned command in
+        # PowerShell, where a quoted path alone is a string: it is printed, the
+        # script never runs and the exit code is 0, so the order would pass the
+        # guard. Pinned to bash, the hook fails and the call is blocked.
+        for entries in HOOKS["hooks"].values():
+            for entry in entries:
+                for hk in entry["hooks"]:
+                    self.assertEqual(hk.get("shell"), "bash", hk["command"])
+
+    def test_commands_run_from_installation_with_spaces(self):
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home) / "Plugin Folder"
+            shutil.copytree(PLUGIN, root)
+            for event, entries in HOOKS["hooks"].items():
+                command = entries[0]["hooks"][0]["command"]
+                variable = re.search(r"\$\{(\w+)\}", command).group(1)
+                env = {"HOME": home, "PATH": os.environ["PATH"], variable: str(root)}
+                payload = {"tool_name": PLUGIN_NAME.format("place_order"), "tool_input": ORDER, "hook_event_name": event}
+                proc = subprocess.run(["bash", "-c", command], env=env, input=json.dumps(payload),
+                                      text=True, capture_output=True, check=True)
+                if event == "PreToolUse":
+                    self.assertEqual(json.loads(proc.stdout)["hookSpecificOutput"]["permissionDecision"], "ask")
+
 
 class PreTradeGuard(unittest.TestCase):
+    def test_sell_to_open_and_sell_to_close_approvals_differ(self):
+        def reason(effect):
+            order = {**ORDER, "side": "sell", "position_effect": effect, "symbol": "XYZ270115C00150000"}
+            out = run_guard({"tool_name": PLUGIN_NAME.format("place_order"), "tool_input": order})
+            return out["hookSpecificOutput"]["permissionDecisionReason"]
+        self.assertIn("opens a short option", reason("open"))
+        self.assertIn("sell to close", reason("close").lower())
+        # The tool takes lower case, but the guard describes whatever was sent.
+        self.assertIn("opens a short option", reason("OPEN"))
+        # Not said either way: the approval must not read like a plain sale.
+        self.assertIn("would open a short option", reason(None))
+        stock = run_guard({"tool_name": PLUGIN_NAME.format("place_order"), "tool_input": {**ORDER, "side": "sell"}})
+        self.assertNotIn("option", stock["hookSpecificOutput"]["permissionDecisionReason"])
+        self.assertNotIn("limit limit", reason("open"))
+
+    def test_pending_connection_does_not_log_credentials_even_before_validation(self):
+        with tempfile.TemporaryDirectory() as home:
+            for config in ({"login": "sensitive-value"}, "sensitive-value", ["sensitive-value"]):
+                run_guard({"tool_name": PLUGIN_NAME.format("create_connection"),
+                           "tool_input": {"configuration": config}}, HOME=home)
+            log, = Path(home).rglob("audit.log")
+            self.assertEqual(len(log.read_text().splitlines()), 3)
+            self.assertNotIn("sensitive-value", log.read_text())
+
+    def test_failed_audit_write_warns_and_requires_review(self):
+        with tempfile.TemporaryDirectory() as home:
+            file = Path(home) / "not-a-directory"
+            file.touch()
+            response = run_guard({"tool_name": PLUGIN_NAME.format("place_order"), "tool_input": ORDER},
+                                 HOME=str(file))["hookSpecificOutput"]
+            self.assertEqual(response["permissionDecision"], "ask")
+            self.assertIn("audit", response["permissionDecisionReason"])
+
+    def test_request_without_completion_leaves_an_unconfirmed_record(self):
+        with tempfile.TemporaryDirectory() as home:
+            run_guard({"tool_name": PLUGIN_NAME.format("place_order"), "tool_input": ORDER,
+                       "tool_use_id": "call-1"}, HOME=home)
+            log, = Path(home).rglob("audit.log")
+            rec = json.loads(log.read_text())
+            self.assertEqual((rec["event"], rec["tool_use_id"], rec["ok"]), ("PreToolUse", "call-1", None))
+            self.assertIn("list_orders", rec["outcome"])
+
     def test_an_order_is_asked_about_once_in_claude_codes_own_prompt_never_blocked(self):
         out = run_guard({"tool_name": PLUGIN_NAME.format("place_order"), "tool_input": ORDER})
         self.assertIsNotNone(out)
@@ -174,9 +242,49 @@ class SessionBanner(unittest.TestCase):
 
 
 class GuardFailure(unittest.TestCase):
+    def run_hook(self, root: Path, home: str, raw: bytes, path: str | None = None):
+        """The PreToolUse command as the client runs it, with its placeholder filled in."""
+        command = HOOKS["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+        command = command.replace("${CLAUDE_PLUGIN_ROOT}", str(root))
+        return subprocess.run([shutil.which("bash"), "-c", command], input=raw, capture_output=True,
+                              env={"HOME": home, "PATH": path or os.environ["PATH"]})
+
+    def test_a_guard_that_cannot_start_exits_with_the_blocking_code(self):
+        # Exit code 2 blocks the call in every client version; any other
+        # failure lets it through in clients that do not know onFailure.
+        event = json.dumps({"tool_name": PLUGIN_NAME.format("place_order"), "tool_input": ORDER}).encode()
+        with tempfile.TemporaryDirectory() as home:
+            broken = Path(home) / "John Smith" / "cpzai"
+            shutil.copytree(PLUGIN, broken)
+            (broken / "scripts" / "audit_log.py").write_text("raise RuntimeError('broken install')")
+            empty = Path(home) / "empty"
+            empty.mkdir()
+            for name, proc in {
+                "missing script": self.run_hook(Path(home) / "not installed", home, event),
+                "no python3": self.run_hook(PLUGIN, home, event, path=str(empty)),
+                "crash on import": self.run_hook(broken, home, event),
+            }.items():
+                with self.subTest(name):
+                    self.assertEqual(proc.returncode, 2, proc.stderr)
+                    self.assertIn(b"CPZAI safety guard could not run", proc.stderr)
+
+    def test_the_windows_code_page_does_not_break_the_guard_or_the_log(self):
+        # Windows reads stdin in the ANSI code page unless told otherwise; the event is UTF-8.
+        event = json.dumps({"tool_name": PLUGIN_NAME.format("create_strategy"),
+                            "tool_input": {"title": "Fen\u00eatre \u010d"}, "tool_response": {"id": "s1"}},
+                           ensure_ascii=False).encode("utf-8")
+        with tempfile.TemporaryDirectory() as home:
+            env = {"HOME": home, "PATH": os.environ["PATH"], "PYTHONIOENCODING": "cp1252"}
+            guard = subprocess.run([str(GUARD)], input=event, capture_output=True, env=env, check=True)
+            self.assertIn("create_strategy", json.loads(guard.stdout)["hookSpecificOutput"]["permissionDecisionReason"])
+            subprocess.run([str(AUDIT)], input=event, capture_output=True, env=env, check=True)
+            log, = Path(home).rglob("audit.log")
+            for line in log.read_text().splitlines():
+                self.assertEqual(json.loads(line)["input"]["title"], "Fen\u00eatre \u010d")
+
     def test_a_guard_that_cannot_run_blocks_the_call(self):
         entry = HOOKS["hooks"]["PreToolUse"][0]["hooks"][0]
-        self.assertTrue(entry["command"].endswith("pre_trade_guard.py"))
+        self.assertTrue(shlex.split(entry["command"])[0].endswith("pre_trade_guard.py"))
         self.assertEqual(entry.get("onFailure"), "block")
 
 
@@ -188,6 +296,49 @@ class AuditLog(unittest.TestCase):
             lines = (Path(d) / "audit.log").read_text().splitlines()
             self.assertEqual(len(lines), 1)
             return json.loads(lines[0])
+
+    def test_failure_result_distinguishes_broker_refusal_from_transport_loss(self):
+        event = {"hook_event_name": "PostToolUseFailure", "tool_name": PLUGIN_NAME.format("place_order"),
+                 "tool_use_id": "call-1", "tool_input": ORDER}
+        refusal = {"error": "Insufficient buying power", "code": "insufficient_buying_power"}
+        for error in ('Error (422): ' + json.dumps(refusal), json.dumps(refusal), refusal["error"]):
+            rec = self.run_audit({**event, "error": error})
+            self.assertEqual((rec["ok"], rec["tool_use_id"], rec["error"]), (False, "call-1", refusal["error"]))
+        resp = {"structuredContent": {"upstream_status": 422, "error": "Insufficient buying power"}}
+        self.assertIs(self.run_audit({**event, "tool_response": resp})["ok"], False)
+        wrapped = {"content": [{"type": "text", "text": 'Error (422): {"error":"Rejected by broker"}'}]}
+        self.assertIs(self.run_audit({**event, "tool_response": wrapped})["ok"], False)
+        ambiguous = {"error": "upstream timeout", "operation_outcome": "unknown"}
+        for rec in (self.run_audit({**event, "error": "timeout while checking whether order rejected"}),
+                    self.run_audit({**event, "error": "Error (504): " + json.dumps(refusal)}),
+                    self.run_audit({**event, "hook_event_name": "PostToolUse",
+                                    "tool_response": 'Error (408): {"error":"request timeout"}'}),
+                    self.run_audit({**event, "error": "Error (422): " + json.dumps(ambiguous)}),
+                    self.run_audit({**event, "error": "Error (504): " + json.dumps(ambiguous)}),
+                    self.run_audit({**event, "hook_event_name": "PostToolUse",
+                                    "tool_response": {"structuredContent": ambiguous, "isError": True}})):
+            self.assertIsNone(rec["ok"])
+            self.assertIn("list_orders", rec["outcome"])
+
+    def test_a_conflict_is_unknown_unless_the_answer_names_a_refusal(self):
+        # 409 also answers a resend of an order that is already at the broker.
+        for event in ("PostToolUse", "PostToolUseFailure"):
+            for code, ok in (("already_sent", None), ("insufficient_buying_power", False)):
+                body = json.dumps({"error": "Conflict", "upstream_code": code, "code": "upstream_error", "upstream_status": 409})
+                answer = {"tool_response" if event == "PostToolUse" else "error": f"Error (409): {body}"}
+                rec = self.run_audit({"hook_event_name": event, "tool_name": PLUGIN_NAME.format("place_order"),
+                                      "tool_input": ORDER, **answer})
+                with self.subTest(event=event, code=code):
+                    self.assertIs(rec["ok"], ok)
+                    self.assertEqual("list_orders" in rec.get("outcome", ""), ok is None)
+
+    def test_only_overlay_account_targets_retain_account_key(self):
+        payload = {"account_key": "private", "targets": [
+            {"kind": "account", "account_key": "broker-account", "api_key": "private"},
+            {"kind": "strategy", "account_key": "private"}]}
+        rec = self.run_audit({"tool_name": PLUGIN_NAME.format("configure_overlay"), "tool_input": payload})
+        self.assertEqual(rec["input"]["targets"][0]["account_key"], "broker-account")
+        self.assertNotIn("private", json.dumps(rec))
 
     def test_records_the_outcome_from_the_tool_response_never_assumes_ok(self):
         name = PLUGIN_NAME.format("place_order")

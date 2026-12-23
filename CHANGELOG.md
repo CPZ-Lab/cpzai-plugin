@@ -4,6 +4,25 @@ All notable changes to the CPZAI plugin are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [2.2.0] - 2026-12-23
+
+### Fixed
+- Hooks start when the install folder has a space in its name (for example a Windows account called "John Smith"); every order and strategy change was refused there (cpzai#3463). Hook commands are pinned to bash, a guard that cannot start blocks the call in older client versions too, and accented text no longer trips the hooks on Windows.
+- An order approval says when a sale opens a short option, and says so when the order does not state whether it opens or closes. It shows the order type once (cpzai#3464).
+- The README no longer suggests turning confirmation off when the guard fails to start, and its check step runs on Windows (cpzai#3465).
+- The execution reviewer compares volume with the average up to the same minute of the day, so orders near the open are not rejected as illiquid (cpzai#3466).
+- The audit log records a broker refusal as refused, keeps unclear answers (timeouts, server errors, conflicts) as unknown, shows which account an overlay targets, and writes a request record before approval, so a cancelled send leaves a trace (cpzai#3467).
+- Jensen's alpha takes off the risk-free rate, the wash sale window covers 30 days before and after, and crypto is annualized on 365 days (cpzai#3468).
+- Every command, agent and skill that reads positions pages through all of them and names accounts it could not read. Weights and sizing are withheld until the holdings are complete (cpzai#3469).
+- The risk auditor no longer asks for value, size and momentum tilts, and earnings preview no longer looks for earnings dates in CPZAI tools (cpzai#3470).
+- Reports say when `compute_risk` left out a holding, take a position's currency from its account when the row has none, and do not read a row's `created_at` as the opening date.
+
+### Changed
+- The audit log now has two lines for a completed call, one before approval and one after. Match them by `tool_use_id`.
+- The risk and optimization skills end with proposals for review instead of placing the orders.
+
 ## [2.1.0] - 2026-11-25
 
 ### Fixed

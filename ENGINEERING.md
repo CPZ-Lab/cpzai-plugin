@@ -63,7 +63,10 @@ make check   # = bash tests/run-all.sh --offline; about 3 seconds, no network
 - **The guard asks, and fails closed.** `scripts/pre_trade_guard.py` answers
   `permissionDecision: "ask"`, so approval happens in the client's own prompt, never on
   the model's word. Unreadable events, unknown tool names and errors inside the guard
-  are asked about. The PreToolUse entry keeps `"onFailure": "block"`. Only
+  are asked about. The PreToolUse entry keeps `"onFailure": "block"`,
+  and its command ends in `exit 2` so older clients block too. Every hook command
+  double-quotes the script path and keeps `"shell": "bash"`: PowerShell prints a quoted
+  path instead of running it and exits 0, which would let the call through. Only
   `require_trade_confirmation` set to false/0/no/off turns asking off, and
   `scripts/session-start.sh` must read that option exactly as the guard does.
 - **Safe defaults.** `default_environment` defaults to `paper` and
@@ -73,8 +76,9 @@ make check   # = bash tests/run-all.sh --offline; about 3 seconds, no network
   code and can submit orders, and no tool starts a backtest (`/backtest` reads saved
   runs). Agents list their tools explicitly and all three disallow `place_order` and
   `execute_strategy`; only `quant-researcher` may create or update strategies.
-- **Audit log** (`scripts/audit_log.py`): one JSON line per state-changing call,
-  failures and refusals included; `ok` is false on an error or refusal and null when no
+- **Audit log** (`scripts/audit_log.py`): one JSON line per guarded request
+  before approval and one per completion, including failures and refusals.
+  Match by `tool_use_id` when supplied. `ok` is false on an error or refusal and null when no
   answer is readable or a call failed unanswered; a failed trading call says to
   reconcile with `list_orders` before resubmitting; credential-like fields are redacted
   while `*_id` fields are kept; `create_connection` configuration is logged as key names
@@ -111,7 +115,7 @@ make check   # = bash tests/run-all.sh --offline; about 3 seconds, no network
 | `REVIEW.md` | What reviewers check and how severe it is |
 | `CONTRIBUTING.md` | Adding a command, skill, agent or hook; versioning |
 | `cpzai/CONNECTORS.md` | Tool reference: what each tool returns, auth, the guard |
-| `README.md` | Install and the command, skill and agent tables (its safety section predates 2.1.0; CONNECTORS.md and the scripts are current) |
+| `README.md` | Install and the command, skill and agent tables |
 | `CHANGELOG.md` | What changed in each release |
 | `tests/validate.py` | `LIVE_TOOLS` and the structure rules |
 
