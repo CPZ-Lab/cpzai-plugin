@@ -31,7 +31,7 @@ The plugin's `cpzai/.mcp.json` wires `userConfig` values into HTTP headers autom
       "headers": {
         "X-CPZ-Key": "${user_config.cpz_api_key}",
         "X-CPZ-Secret": "${user_config.cpz_api_secret}",
-        "X-CPZ-Client": "claude-plugin/2.1.0"
+        "X-CPZ-Client": "claude-plugin/2.2.0"
       }
     }
   }

@@ -11,7 +11,7 @@
 [![Claude Cowork](https://img.shields.io/badge/Claude-Cowork-000000?logo=anthropic&logoColor=white)](https://claude.com/product/cowork)
 [![Claude Code](https://img.shields.io/badge/Claude-Code-000000?logo=anthropic&logoColor=white)](https://claude.com/product/claude-code)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue)](cpzai/LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.1.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-2.2.0-blue)]()
 [![Skills](https://img.shields.io/badge/Skills-10-green)]()
 [![Commands](https://img.shields.io/badge/Commands-17-green)]()
 [![Agents](https://img.shields.io/badge/Agents-3-green)]()
@@ -210,7 +210,7 @@ The `cpzai/.mcp.json` config wires `userConfig` values into HTTP headers automat
       "headers": {
         "X-CPZ-Key": "${user_config.cpz_api_key}",
         "X-CPZ-Secret": "${user_config.cpz_api_secret}",
-        "X-CPZ-Client": "claude-plugin/2.1.0"
+        "X-CPZ-Client": "claude-plugin/2.2.0"
       }
     }
   }

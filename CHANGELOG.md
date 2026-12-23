@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-23
+
 ### Fixed
 - Hooks start when the install folder has a space in its name (for example a Windows account called "John Smith"); every order and strategy change was refused there (cpzai#3463). Hook commands are pinned to bash, a guard that cannot start blocks the call in older client versions too, and accented text no longer trips the hooks on Windows.
 - An order approval says when a sale opens a short option, and says so when the order does not state whether it opens or closes. It shows the order type once (cpzai#3464).
