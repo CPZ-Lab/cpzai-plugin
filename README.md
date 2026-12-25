@@ -11,7 +11,7 @@
 [![Claude Cowork](https://img.shields.io/badge/Claude-Cowork-000000?logo=anthropic&logoColor=white)](https://claude.com/product/cowork)
 [![Claude Code](https://img.shields.io/badge/Claude-Code-000000?logo=anthropic&logoColor=white)](https://claude.com/product/claude-code)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue)](cpzai/LICENSE)
-[![Version](https://img.shields.io/badge/Version-2.2.0-blue)]()
+[![Version](https://img.shields.io/badge/Version-2.3.0-blue)]()
 [![Skills](https://img.shields.io/badge/Skills-10-green)]()
 [![Commands](https://img.shields.io/badge/Commands-17-green)]()
 [![Agents](https://img.shields.io/badge/Agents-3-green)]()
@@ -137,7 +137,7 @@ The CPZAI MCP server's main tools are below (`tools/list` has the full catalog).
 | Risk | `list_risk_snapshots` | `compute_risk` | — |
 | Execution | — | — | `execute_strategy` |
 | Webhooks | `list_webhooks` | `create_webhook` | `delete_webhook` |
-| User | `get_profile` | — | — |
+| User | `get_profile`, `get_trading_brief` (while the user has it switched on for this connection) | — | — |
 
 Destructive tools (`place_order`, `execute_strategy`, `delete_webhook`) are intercepted by the plugin's `PreToolUse` safety hook and require explicit confirmation. See [cpzai/CONNECTORS.md](cpzai/CONNECTORS.md) for the full schema reference.
 
@@ -210,7 +210,7 @@ The `cpzai/.mcp.json` config wires `userConfig` values into HTTP headers automat
       "headers": {
         "X-CPZ-Key": "${user_config.cpz_api_key}",
         "X-CPZ-Secret": "${user_config.cpz_api_secret}",
-        "X-CPZ-Client": "claude-plugin/2.2.0"
+        "X-CPZ-Client": "claude-plugin/2.3.0"
       }
     }
   }

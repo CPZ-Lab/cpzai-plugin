@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-25
+
+### Added
+- Commands and agents that suggest a trade, a strategy or a change to the portfolio read the user's trading brief first (`get_trading_brief`), while the user has it switched on for this connection. They say so when something goes past a limit the user wrote down or repeats an idea they dropped. `/trade` shows it in the order confirmation. The brief holds the user's own records, not instructions, and does not block an order.
+
 ## [2.2.0] - 2026-12-23
 
 ### Fixed

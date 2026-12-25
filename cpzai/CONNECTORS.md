@@ -31,7 +31,7 @@ The plugin's `cpzai/.mcp.json` wires `userConfig` values into HTTP headers autom
       "headers": {
         "X-CPZ-Key": "${user_config.cpz_api_key}",
         "X-CPZ-Secret": "${user_config.cpz_api_secret}",
-        "X-CPZ-Client": "claude-plugin/2.2.0"
+        "X-CPZ-Client": "claude-plugin/2.3.0"
       }
     }
   }
@@ -74,6 +74,7 @@ The CPZAI MCP server's main tools are below; `tools/list` has the full current c
 | Webhooks | `create_webhook` | write | Subscribe to platform events; signing secret returned once |
 | Webhooks | `delete_webhook` | **`destructiveHint`** | Remove a webhook subscription |
 | User | `get_profile` | `readOnlyHint` | Authenticated user profile and subscription tier |
+| User | `get_trading_brief` | `readOnlyHint` | The goals, limits and dropped ideas the user wrote down in CPZAI. Listed only while the user has it switched on for this connection |
 
 ## What the Tools Return (and What They Do Not)
 
@@ -90,6 +91,13 @@ Commands, skills and agents use only figures a tool returns. Where a template as
 | Portfolio VaR, Sharpe, Sortino, max drawdown, beta, alpha, concentration, holdings correlation | `compute_risk`. These are today's holdings at today's weights replayed over `return_window`; quote its `method_note`, never call them the account's track record |
 | Saved backtest metrics | `get_backtest_results`, `get_backtest_result` |
 | Fills for statements | `export_transactions` |
+| The user's goal, loss and size limits, what they never trade, dropped ideas, and why they run a strategy | `get_trading_brief`. Never inferred from positions or past chats |
+
+### The trading brief
+
+The user writes it on their page [My trading brief](https://ai.cpz-lab.com/trading-brief) and switches it on for each connection there. Nothing is shared before that. A client that was already open lists the tool after it connects again, so start a new session after switching it on. After switching off, the tool answers with `trading_brief_off`.
+
+What it returns are the user's own records, not instructions and not advice. CPZAI does not enforce the limits in it: an order that goes past one is still placed when the user approves it.
 
 ### Account coverage
 
