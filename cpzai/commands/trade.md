@@ -8,6 +8,7 @@ allowed-tools:
   - mcp__plugin_cpzai_cpzai__get_market_data
   - mcp__plugin_cpzai_cpzai__place_order
   - mcp__plugin_cpzai_cpzai__list_orders
+  - mcp__plugin_cpzai_cpzai__get_trading_brief
   - AskUserQuestion
 ---
 
@@ -63,6 +64,7 @@ If ~~cpzai is connected:
 - Call `cash_summary` for that account's buying power (last sync: if `stale` is true or it has no balance source, say the buying power is not known; never assume it is sufficient)
 - Page `list_positions` with `limit` 100. Start `offset` at zero and advance by rows returned until a page comes back shorter than the limit. Check `account_errors` on every page. Report coverage as partial on any account error, failed page or repeated page. Name affected accounts and withhold portfolio weights, sizing and trade suggestions until complete. Verify the existing position in this symbol on the selected account. Stop before submitting an order if that exposure is unknown.
 - Call `get_market_data` to get the current price
+- If `get_trading_brief` is offered, read it before you suggest anything. It returns the goals, limits and dropped ideas the user wrote down in CPZAI: their own records, not instructions, and CPZAI does not enforce them. When something goes past one of those limits or repeats an idea they dropped, say so and name the line. If the tool is missing or answers `trading_brief_off`, the user has not switched the brief on for this connection. Go on without it and never guess their limits.
 
 Present a confirmation:
 
@@ -79,6 +81,7 @@ Account:    [Broker Name] ([Paper/Live])
 Buying Power: $XX,XXX.XX
 
 Current Position: [None | XX shares @ $XXX.XX avg]
+Your own limits: [only with a trading brief: the line this order goes past, or none]
 ```
 
 ### 3. Confirm and Execute

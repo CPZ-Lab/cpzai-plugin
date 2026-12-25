@@ -35,7 +35,7 @@ LIVE_TOOLS = {
     "execute_strategy", "export_transactions", "get_backtest_result",
     "get_backtest_results", "get_bars", "get_data_file", "get_market_data",
     "get_order", "get_overlay_exposure", "get_profile", "get_risk_snapshot",
-    "get_strategy", "list_accounts", "list_cash_flows", "list_connections",
+    "get_strategy", "get_trading_brief", "list_accounts", "list_cash_flows", "list_connections",
     "list_data_files", "list_deals", "list_fund_periods", "list_journal_entries",
     "list_lifecycle_events", "list_orders", "list_overlays", "list_positions",
     "list_risk_snapshots", "list_strategies", "list_watchlist", "list_webhooks",

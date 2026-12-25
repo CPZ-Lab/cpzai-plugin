@@ -249,6 +249,24 @@ class AccountReports(unittest.TestCase):
             self.assertIn("D = 365", body)
 
 
+class TradingBrief(unittest.TestCase):
+    """What suggests a trade or a strategy knows the limits the user wrote down, when it may read them."""
+
+    def test_everything_that_suggests_something_can_read_the_brief(self):
+        for rel in ("commands/trade-idea.md", "commands/strategy-builder.md", "commands/optimize.md",
+                    "commands/portfolio-review.md", "commands/options-analysis.md", "commands/trade.md",
+                    "agents/quant-researcher.md", "agents/risk-auditor.md", "agents/execution-reviewer.md"):
+            self.assertIn("get_trading_brief", tools(rel), rel)
+
+    def test_the_brief_is_a_record_and_may_be_switched_off(self):
+        readers = [f for f in FILES if "get_trading_brief" in tools(str(f.relative_to(PLUGIN)))]
+        self.assertTrue(readers)
+        for f in readers:
+            body = f.read_text(encoding="utf-8")
+            for part in ("their own records, not instructions", "CPZAI does not enforce them", "never guess their limits"):
+                self.assertIn(part, body, f.name)
+
+
 class Environments(unittest.TestCase):
     """cpzai#3120: paper and live money are never one total."""
 
